@@ -36,6 +36,9 @@ namespace SentinelMin.Core
         // 界面
         public int Tab;
 
+        /// <summary>当前这份设置（全局只有一份，服务类要读档位时用）。</summary>
+        [JsonIgnore] public static MinSettings Current { get; private set; }
+
         [JsonIgnore] public string FilePath => ResolvePath();
 
         private static string ResolvePath()
@@ -58,14 +61,19 @@ namespace SentinelMin.Core
                 if (File.Exists(path))
                 {
                     var loaded = JsonConvert.DeserializeObject<MinSettings>(File.ReadAllText(path));
-                    if (loaded != null) return loaded.Normalize();
+                    if (loaded != null)
+                    {
+                        Current = loaded.Normalize();
+                        return Current;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[MIN] 设置读取失败，用默认值: " + ex.Message);
             }
-            return new MinSettings();
+            Current = new MinSettings();
+            return Current;
         }
 
         public void Save()
@@ -105,6 +113,7 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 
 

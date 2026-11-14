@@ -43,6 +43,7 @@ namespace SentinelMin
         private void Update()
         {
             TrackRaid();
+            Core.RepairEnhanceService.Tick(Core.MinSettings.Current);
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
@@ -97,6 +98,8 @@ namespace SentinelMin
         }
     }
 }
+
+
 
 
 

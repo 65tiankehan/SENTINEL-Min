@@ -47,3 +47,15 @@
 原因：`MinSettings.TeamSize` 存的是**档位索引**（0=3 人 / 1=2 人 / 2=1 人），而面板文案直接把它当人数用；`Pill` 又把索引和显示位置一一对应，所以整条链错位一格。
 
 修法：`TeamSize` 改成真实人数 1..3，`Pill` 增加 `firstValue` 与 `reversed` 两个参数（`reversed` 表示显示顺序是 3→2→1，索引 0 对应最大值）；医疗数量同样改为 1..3 的真实值。旧配置里 `TeamSize=0` 会在 `Normalize` 里回落成 3。
+
+## M3a 维修强化接上真实写入（2026-11-14）
+
+- 新增 `Core\RepairEnhanceService.cs`：把原版 `BuffComponent` 直接写到身上已装备的武器 / 护甲 / 插板。
+  - 只写真实生效的三项：`WeaponSpread`（散布）、`MalfunctionProtections`（卡壳）、`DamageReduction`（减伤）。
+  - 写入顺序 `Value → ThresholdDurability → Rarity → BuffType`（`BuffType` 的 setter 触发 `UpdateModifiers`）。
+  - 值没变直接 return，避免每 2 秒重建一次 ItemAttribute 导致物品 UI 闪。
+  - `Enabled` 打开时每 2 秒自动补写一次，换枪换甲也吃得到；「清除强化」调 `DisableComponent()`。
+- 面板维修页：`立即应用` / `清除强化` 接真实逻辑，meta 显示 `已应用 N 件`。
+- `Plugin.Update` 里每帧 `RepairEnhanceService.Tick(MinSettings.Current)`（内部 2 秒节流）。
+- csproj 补引用 `ItemComponent.Types`（`BuffComponent` / `RepairableComponent` 在 `ItemComponent.Types.dll` 里）。
+- `MinSettings` 增加 `Current` 静态引用（服务类要读档位）。

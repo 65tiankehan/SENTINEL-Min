@@ -269,17 +269,19 @@ namespace SentinelMin.UI
             var primary = new Rect(x, y, width - 90f, MinTheme.ActionHeight);
             if (MinDraw.Primary(primary, "立即应用", "对当前身上的装备生效"))
             {
-                Flash("M0 壳：附魔写入在 M3 接入");
-                MinAudio.Play(MinSound.Primary);
+                int written = Core.RepairEnhanceService.Apply(_settings);
+                Flash(written > 0 ? "已写入 " + written + " 件装备" : "✗ 身上没有可强化的武器或护甲", written <= 0);
+                MinAudio.Play(written > 0 ? MinSound.Primary : MinSound.Error);
             }
             if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight), "清除强化"))
             {
-                Flash("M0 壳：清除逻辑在 M3 接入");
+                int cleared = Core.RepairEnhanceService.Clear();
+                Flash(cleared > 0 ? "已清除 " + cleared + " 件强化" : "没有可清除的强化");
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, "装备强化", "已应用 0 件");
+            GroupTitle(panel, ref y, "装备强化", _settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭");
 
             y = Card(panel, y, 6, (row, rowY) =>
             {
@@ -409,6 +411,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 
