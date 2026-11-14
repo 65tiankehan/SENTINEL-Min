@@ -180,3 +180,14 @@ var equipment = player.InventoryController?.Inventory?.Equipment;
 - `Player.IsAI` 的实现在反编译里是 `AIData != null && AIData.IsAI`，所以「保镖（Player 子类）」「Scav/PMC AI」都会被这一道挡住
 - `Clear()` 同样加了这三道
 - 新增一行范围自证日志：`[Min] enhance-scope profile=… isAi=False (只写本机玩家装备)`，换 profile 时才打一次
+
+### 维修页新增两个耐久功能（2026-11-14）
+
+- `MinSettings` 新增 `RepairWeapon` / `RepairArmor`（默认 true，已进 `Snapshot()`）
+- `RepairEnhanceService.Apply` 在同一个装备遍历里、附魔之前先处理耐久：
+  `RepairableComponent repairable = item.GetItemComponent<RepairableComponent>();`
+  `if (repairable.Durability < repairable.MaxDurability - 0.01f) repairable.Durability = repairable.MaxDurability;`
+  —— 直接写公开字段 `Durability` / `MaxDurability`，绕过原版修理算法（因此没有 `RepairDegradation` 损耗，也不需要修理工具）
+- `Tick` 的闸门从「只看 `Enhance`」改为「`Enhance || RepairWeapon || RepairArmor`」，所以只修耐久、不开附魔也能用
+- 维修页从 6 行变 8 行：新增 `武器 · 补满耐久`（Cyan/修）、`护甲 · 补满耐久`（Green/甲）
+- `RepairEnhanceService.Repaired` 暴露上一拍的补满件数；`SummaryText` 改成「已强化 N 件 · 已修 M 件」

@@ -32,8 +32,12 @@ namespace SentinelMin.Core
         private static float _nextApply;
         private static string _loggedScopeProfile;
         private static int _applied;
+        private static int _repaired;
 
         public static int Applied => _applied;
+
+        /// <summary>上一拍补满耐久的件数。</summary>
+        public static int Repaired => _repaired;
 
         public static string SummaryText(bool enabled)
         {
@@ -51,7 +55,8 @@ namespace SentinelMin.Core
         /// <summary>由插件每帧调用；自己按 2 秒节流。</summary>
         public static void Tick(MinSettings settings)
         {
-            if (settings == null || !settings.Enhance) return;
+            if (settings == null) return;
+            if (!settings.Enhance && !settings.RepairWeapon && !settings.RepairArmor) return;
 
             float now = Time.time;
             if (now < _nextApply) return;
@@ -64,6 +69,7 @@ namespace SentinelMin.Core
         public static int Apply(MinSettings settings)
         {
             int applied = 0;
+            int repaired = 0;
 
             try
             {
@@ -109,10 +115,31 @@ namespace SentinelMin.Core
 
                 foreach (Item item in equipment.GetAllItems())
                 {
+                    bool isWeapon = item is Weapon;
+                    bool isArmor = item is Armor || item is ArmorPlate;
+                    if (!isWeapon && !isArmor) continue;
+
+                    // ① 耐久补满：直接写 RepairableComponent 的两个公开字段，
+                    //    不经过原版修理算法，所以没有退化、不需要修理工具。
+                    if ((isWeapon && settings.RepairWeapon) || (isArmor && settings.RepairArmor))
+                    {
+                        RepairableComponent repairable = item.GetItemComponent<RepairableComponent>();
+                        if (repairable != null &&
+                            repairable.MaxDurability > 0f &&
+                            repairable.Durability < repairable.MaxDurability - 0.01f)
+                        {
+                            repairable.Durability = repairable.MaxDurability;
+                            repaired++;
+                        }
+                    }
+
+                    // ② 维修附魔
+                    if (!settings.Enhance) continue;
+
                     BuffComponent buff = item.GetItemComponent<BuffComponent>();
                     if (buff == null) continue;
 
-                    if (item is Weapon)
+                    if (isWeapon)
                     {
                         if (settings.Spread)
                         {
@@ -125,7 +152,7 @@ namespace SentinelMin.Core
                             applied++;
                         }
                     }
-                    else if ((item is Armor || item is ArmorPlate) && settings.Armor)
+                    else if (settings.Armor)
                     {
                         WriteBuff(item, buff, ERepairBuffType.DamageReduction, rarity, value, settings.Forever);
                         applied++;
@@ -138,6 +165,7 @@ namespace SentinelMin.Core
             }
 
             _applied = applied;
+            _repaired = repaired;
             return applied;
         }
 

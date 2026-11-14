@@ -33,6 +33,12 @@ namespace SentinelMin.Core
         public bool Forever = true;
         public int Grade = 1;
 
+        /// <summary>维修：把身上武器的耐久直接补到满。</summary>
+        public bool RepairWeapon = true;
+
+        /// <summary>维修：把身上护甲/插板的耐久直接补到满。</summary>
+        public bool RepairArmor = true;
+
         // 界面
         public int Tab;
 
@@ -109,7 +115,7 @@ namespace SentinelMin.Core
                 "|", TeamSize, "|",
                 MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
-                Forever ? "1" : "0", "|", Grade, "|", Tab);
+                Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab);
         }
     }
 }

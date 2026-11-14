@@ -284,7 +284,7 @@ namespace SentinelMin.UI
 
             GroupTitle(panel, ref y, "装备强化", PageMeta(_settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭"));
 
-            y = Card(panel, y, 6, (row, rowY) =>
+            y = Card(panel, y, 8, (row, rowY) =>
             {
                 switch (row)
                 {
@@ -293,7 +293,9 @@ namespace SentinelMin.UI
                     case 2: Toggle(panel, rowY, MinTheme.Orange, "散", "武器 · 散布", "射击偏差缩小（与卡壳防护二选一）", ref _settings.Spread); break;
                     case 3: Toggle(panel, rowY, MinTheme.Orange, "卡", "武器 · 卡壳防护", "压低卡壳概率（与散布二选一）", ref _settings.Jam); break;
                     case 4: Toggle(panel, rowY, MinTheme.Green, "减", "护甲 · 减伤", "受击伤害减少（护甲与插板都吃）", ref _settings.Armor); break;
-                    default: Toggle(panel, rowY, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _settings.Forever); break;
+                    case 5: Toggle(panel, rowY, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _settings.Forever); break;
+                    case 6: Toggle(panel, rowY, MinTheme.Cyan, "修", "武器 · 补满耐久", "把手上的枪耐久直接补到 100%，不经修理算法", ref _settings.RepairWeapon); break;
+                    default: Toggle(panel, rowY, MinTheme.Green, "甲", "护甲 · 补满耐久", "护甲与插板耐久补到最大", ref _settings.RepairArmor); break;
                 }
             });
 
