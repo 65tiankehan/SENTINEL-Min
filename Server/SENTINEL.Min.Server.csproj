@@ -30,5 +30,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Core\BotRoleCatalog.cs" Link="Shared\BotRoleCatalog.cs" />
+    <Compile Include="..\Shared\BuildInfo.cs" Link="Shared\BuildInfo.cs" />
   </ItemGroup>
 </Project>
+
