@@ -156,17 +156,20 @@ namespace SentinelMin.UI
 
             // 主按钮组：生成 / 集结 / 解散
             var primary = new Rect(x, y, width - 128f, MinTheme.ActionHeight);
-            if (MinDraw.Primary(primary, "生成 3 名保镖", "点击后在你身边空位落地"))
+            string spawnLabel = "生成 " + _settings.TeamSize + " 名保镖";
+            if (MinDraw.Primary(primary, spawnLabel, "点击后在你身边空位落地"))
             {
-                Flash("M0 壳：生成逻辑在 M2 接入");
+                string message;
+                bool ok = Core.BodyguardSpawnService.Spawn(_settings.TeamSize, out message);
+                Flash(message, !ok);
             }
             if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight), "集结"))
             {
-                Flash("M0 壳：集结逻辑在 M2 接入");
+                Flash("集结逻辑在 M2b 接入");
             }
             if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight), "解散"))
             {
-                Flash("M0 壳：解散逻辑在 M2 接入");
+                Flash("解散逻辑在 M2b 接入");
             }
             y += MinTheme.ActionHeight + 16f;
 
@@ -336,8 +339,9 @@ namespace SentinelMin.UI
             selected = MinDraw.Pill(rect, labels, selected);
         }
 
-        private void Flash(string text)
+        private void Flash(string text, bool bad = false)
         {
+            if (bad && !string.IsNullOrEmpty(text)) text = "✗ " + text;
             _statusText = text;
             _statusFlash = Time.realtimeSinceStartup;
         }
@@ -359,6 +363,8 @@ namespace SentinelMin.UI
         }
     }
 }
+
+
 
 
 

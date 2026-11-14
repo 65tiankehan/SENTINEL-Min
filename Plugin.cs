@@ -33,11 +33,15 @@ namespace SentinelMin
 
             var settings = Core.MinSettings.Load();
             _panel = new MinPanel(settings);
+            Core.BodyguardSpawnService.SetLogger(message => Logger.LogInfo(message));
             Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；" + _toggleKey.Value + " 开关面板");
         }
 
+        private bool _inRaid;
+
         private void Update()
         {
+            TrackRaid();
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
@@ -50,6 +54,28 @@ namespace SentinelMin
             {
                 _panel.Visible = false;
                 _panel.Flush();
+            }
+        }
+
+        /// <summary>进图时初始化行为 AI，退图时清缓存；顺便把生成结果打到日志里。</summary>
+        private void TrackRaid()
+        {
+            bool inRaid = Core.MinGameState.GameWorld != null;
+            if (inRaid != _inRaid)
+            {
+                _inRaid = inRaid;
+                if (inRaid)
+                {
+                    Core.BodyguardDoors.Reset();
+                    Core.BotSpawnEngine.ResetBundleCache();
+                    Core.BodyguardSpawnService.Initialize(message => Logger.LogInfo(message));
+                }
+            }
+
+            Core.BotSpawnResult result;
+            while (Core.BodyguardSpawnService.TryConsumeResult(out result))
+            {
+                Logger.LogInfo($"[Min] spawn-result ok={result.Succeeded} role={result.Role} count={result.Count} msg={result.Message}");
             }
         }
 
@@ -69,5 +95,7 @@ namespace SentinelMin
         }
     }
 }
+
+
 
 

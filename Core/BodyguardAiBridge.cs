@@ -1,0 +1,209 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using EFT;
+
+namespace SentinelMin.Core
+{
+    internal static class BodyguardAiBridge
+    {
+        private const string BigBrainAssemblyName =
+            "DrakiaXYZ-BigBrain";
+
+        private static int _initializationAttempted;
+        private static int _behaviorAvailable;
+        private static int _bigBrainAvailable;
+
+        public static bool BigBrainAvailable =>
+            Volatile.Read(ref _bigBrainAvailable) != 0;
+
+        public static bool BehaviorAvailable =>
+            Volatile.Read(ref _behaviorAvailable) != 0;
+
+        public static bool Initialize(
+            Action<string> log)
+        {
+            if (Interlocked.Exchange(
+                    ref _initializationAttempted,
+                    1) != 0)
+            {
+                return BehaviorAvailable;
+            }
+
+            Assembly bigBrainAssembly =
+                AppDomain.CurrentDomain
+                    .GetAssemblies()
+                    .FirstOrDefault(
+                        assembly =>
+                            string.Equals(
+                                assembly.GetName().Name,
+                                BigBrainAssemblyName,
+                                StringComparison.OrdinalIgnoreCase));
+            if (bigBrainAssembly == null)
+            {
+                log?.Invoke(
+                    "[BodyguardAI] behavior-ai=false " +
+                    "reason=bigbrain_missing " +
+                    "protection=registration_only");
+                return false;
+            }
+
+            Volatile.Write(
+                ref _bigBrainAvailable,
+                1);
+            try
+            {
+                // MIN 版把行为 AI 编进同一个程序集，走不到 adapter 那条反射路径。
+                bool initialized =
+                    BodyguardAiBootstrap.Initialize(log);
+                Volatile.Write(
+                    ref _behaviorAvailable,
+                    initialized ? 1 : 0);
+                return initialized;
+            }
+            catch (Exception ex)
+            {
+                Exception cause =
+                    ex is TargetInvocationException &&
+                    ex.InnerException != null
+                        ? ex.InnerException
+                        : ex;
+                log?.Invoke(
+                    "[BodyguardAI] behavior-ai=false " +
+                    "reason=adapter_initialization_failed:" +
+                    cause.GetType().Name +
+                    ":" +
+                    cause.Message +
+                    " protection=registration_only");
+                return false;
+            }
+        }
+
+        public static bool TryRegister(
+            BotOwner botOwner,
+            Player leader,
+            int followerIndex,
+            Action<string> log)
+        {
+            if (!BehaviorAvailable ||
+                botOwner == null ||
+                leader == null)
+            {
+                return false;
+            }
+
+            BodyguardAiRegistry.Register(
+                botOwner,
+                leader,
+                followerIndex,
+                log);
+            log?.Invoke(
+                "[BodyguardAI] ai-layer-active " +
+                $"profile={botOwner.ProfileId} " +
+                $"index={followerIndex}");
+            return true;
+        }
+    }
+
+    public static class BodyguardAiRegistry
+    {
+        private static readonly ConditionalWeakTable<
+            BotOwner,
+            BodyguardAiRegistration> Registrations =
+            new ConditionalWeakTable<
+                BotOwner,
+                BodyguardAiRegistration>();
+
+        public static void Register(
+            BotOwner botOwner,
+            Player leader,
+            int followerIndex,
+            Action<string> log)
+        {
+            if (botOwner == null)
+                throw new ArgumentNullException(nameof(botOwner));
+            if (leader == null)
+                throw new ArgumentNullException(nameof(leader));
+
+            BodyguardAiRegistration registration =
+                Registrations.GetValue(
+                    botOwner,
+                    _ => new BodyguardAiRegistration());
+            lock (registration)
+            {
+                registration.Leader = leader;
+                registration.FollowerIndex =
+                    followerIndex;
+                registration.Log = log;
+            }
+        }
+
+        public static bool TryGet(
+            BotOwner botOwner,
+            out BodyguardAiRegistration registration)
+        {
+            registration = null;
+            return botOwner != null &&
+                   Registrations.TryGetValue(
+                       botOwner,
+                       out registration) &&
+                   registration.Leader != null;
+        }
+    }
+
+    public sealed class BodyguardAiRegistration
+    {
+        private string _lastState;
+        private float _lastLogTime =
+            float.NegativeInfinity;
+
+        public Player Leader { get; set; }
+        public int FollowerIndex { get; set; }
+        public Action<string> Log { get; set; }
+
+        /// <summary>这一拍模型给出的完整决策，供执行体只读复用。</summary>
+        public BodyguardDecisionTrace Trace { get; private set; }
+
+        /// <summary>Trace 的发布时间（Time.time）。</summary>
+        public float TraceTime { get; private set; }
+
+        public void PublishTrace(BodyguardDecisionTrace trace)
+        {
+            Trace = trace;
+            TraceTime = UnityEngine.Time.time;
+        }
+
+        public void LogState(
+            BotOwner botOwner,
+            string state,
+            string details,
+            float currentTime)
+        {
+            bool stateChanged =
+                !string.Equals(
+                    _lastState,
+                    state,
+                    StringComparison.Ordinal);
+            if (!stateChanged &&
+                currentTime - _lastLogTime < 10f)
+            {
+                return;
+            }
+
+            _lastState = state;
+            _lastLogTime = currentTime;
+            Log?.Invoke(
+                "[BodyguardAI] " +
+                $"state={state} " +
+                $"profile={botOwner?.ProfileId ?? "missing"} " +
+                $"index={FollowerIndex} " +
+                details);
+        }
+    }
+}
+
+
+
