@@ -257,9 +257,19 @@ namespace SentinelMin.Core
                     log?.Invoke("[Min] med-load-failed " + ex.Message);
                 }
 
-                while (loadTask != null && !loadTask.IsCompleted)
+                log?.Invoke("[Min] med-load-start keys=" + keys.Length);
+
+                // 这里必须设上限：LoadBundlesAndCreatePools 在局内偶发永不完成（bundle 已在池里时
+                // 不会回调），死等就是「点了没反应」。8 秒没回来就先放物品，缺图标也好过没东西。
+                float deadline = Time.realtimeSinceStartup + 8f;
+                while (loadTask != null && !loadTask.IsCompleted && Time.realtimeSinceStartup < deadline)
                 {
                     yield return null;
+                }
+
+                if (loadTask != null && !loadTask.IsCompleted)
+                {
+                    log?.Invoke("[Min] med-load-timeout keys=" + keys.Length);
                 }
             }
 
@@ -398,5 +408,6 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 

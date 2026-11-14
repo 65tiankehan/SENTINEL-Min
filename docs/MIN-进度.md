@@ -96,3 +96,11 @@
 - 玩家页 meta → `PageMeta("勾选数量后点上方「发放」")`
 - 维修页 meta → `PageMeta(...)`
 - 「还没进图」改成「还没进战局：医疗发放只在局内可用」，一眼看出为什么没发
+
+### 发医疗「点了没反应」的真因（2026-11-14）
+
+日志证据：`med-resolve` 六样全部解析成功，但**没有任何 `med-grant` 行** → 协程卡在中间。
+
+卡点：`LoadBundlesAndCreatePools(...)` 返回的 Task 在局内偶发永不完成（资源已在池中时不会回调），`while (!loadTask.IsCompleted) yield return null;` 就是死等。
+
+修法：给等待加 8 秒上限，超时也照样把物品塞进背包，并打 `[Min] med-load-start keys=N` / `[Min] med-load-timeout keys=N` 便于下次判断。
