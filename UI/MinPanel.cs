@@ -51,6 +51,19 @@ namespace SentinelMin.UI
                     PanelWidth,
                     height);
 
+                // 遮罩 + 投影：和完整版 F8 面板一致，先把世界压暗，再给面板铺三层渐隐阴影。
+                MinDraw.Rect(new Rect(0f, 0f, virtualW, virtualH), new Color(0f, 0f, 0f, 0.34f));
+                for (int layer = 3; layer >= 1; layer--)
+                {
+                    float grow = layer * 6f;
+                    var shadow = new Rect(
+                        rect.x - grow + 2f,
+                        rect.y - grow * 0.4f + 12f,
+                        rect.width + grow * 2f,
+                        rect.height + grow * 1.4f);
+                    MinDraw.Round(shadow, new Color(0f, 0f, 0f, 0.075f), MinTheme.PanelRadius + grow * 0.8f);
+                }
+
                 MinDraw.Round(new Rect(rect.x - 1f, rect.y - 1f, rect.width + 2f, rect.height + 2f),
                     MinTheme.PanelBorder, MinTheme.PanelRadius + 1f);
                 MinDraw.Round(rect, MinTheme.PanelBg, MinTheme.PanelRadius);
@@ -175,24 +188,24 @@ namespace SentinelMin.UI
 
             // 队伍分组
             GroupTitle(panel, ref y, "队伍", StatusText());
-            y = Card(panel, y, 4, row =>
+            y = Card(panel, y, 4, (row, rowY) =>
             {
                 switch (row)
                 {
                     case 0:
-                        Toggle(panel, y, MinTheme.Blue, "自", "随战局自动生成", "进图就不用管；手动生成按钮始终可用",
+                        Toggle(panel, rowY, MinTheme.Blue, "自", "随战局自动生成", "进图就不用管；手动生成按钮始终可用",
                             ref _settings.AutoSpawn);
                         break;
                     case 1:
-                        Pill(panel, y, MinTheme.Green, "队", "跟随编队", "V 字三槽位，掉队自动补位",
+                        Pill(panel, rowY, MinTheme.Green, "队", "跟随编队", "V 字三槽位，掉队自动补位",
                             TeamLabels, ref _settings.TeamSize);
                         break;
                     case 2:
-                        Toggle(panel, y, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
+                        Toggle(panel, rowY, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
                             ref _settings.AutoFire);
                         break;
                     default:
-                        Toggle(panel, y, MinTheme.Red, "疗", "自我治疗", "残血包扎、骨折手术、有药打针",
+                        Toggle(panel, rowY, MinTheme.Red, "疗", "自我治疗", "残血包扎、骨折手术、有药打针",
                             ref _settings.SelfHeal);
                         break;
                 }
@@ -219,16 +232,16 @@ namespace SentinelMin.UI
 
             GroupTitle(panel, ref y, "医疗物品", "勾选数量后点上方「发放」");
 
-            y = Card(panel, y, 6, row =>
+            y = Card(panel, y, 6, (row, rowY) =>
             {
                 switch (row)
                 {
-                    case 0: Pill(panel, y, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0]); break;
-                    case 1: Pill(panel, y, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1]); break;
-                    case 2: Pill(panel, y, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2]); break;
-                    case 3: Pill(panel, y, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
-                    case 4: Pill(panel, y, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
-                    default: Pill(panel, y, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
+                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0]); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1]); break;
+                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2]); break;
+                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
+                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
+                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
                 }
             });
 
@@ -253,16 +266,16 @@ namespace SentinelMin.UI
 
             GroupTitle(panel, ref y, "装备强化", "已应用 0 件");
 
-            y = Card(panel, y, 6, row =>
+            y = Card(panel, y, 6, (row, rowY) =>
             {
                 switch (row)
                 {
-                    case 0: Toggle(panel, y, MinTheme.Blue, "启", "启用", "给身上的武器与护甲写入原版维修附魔", ref _settings.Enhance); break;
-                    case 1: Pill(panel, y, MinTheme.Indigo, "强", "强度", "普通 8% · 精良 12% · 极致 15%", GradeLabels, ref _settings.Grade); break;
-                    case 2: Toggle(panel, y, MinTheme.Orange, "散", "武器 · 散布", "射击偏差缩小（与卡壳防护二选一）", ref _settings.Spread); break;
-                    case 3: Toggle(panel, y, MinTheme.Orange, "卡", "武器 · 卡壳防护", "压低卡壳概率（与散布二选一）", ref _settings.Jam); break;
-                    case 4: Toggle(panel, y, MinTheme.Green, "减", "护甲 · 减伤", "受击伤害减少（护甲与插板都吃）", ref _settings.Armor); break;
-                    default: Toggle(panel, y, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _settings.Forever); break;
+                    case 0: Toggle(panel, rowY, MinTheme.Blue, "启", "启用", "给身上的武器与护甲写入原版维修附魔", ref _settings.Enhance); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, "强", "强度", "普通 8% · 精良 12% · 极致 15%", GradeLabels, ref _settings.Grade); break;
+                    case 2: Toggle(panel, rowY, MinTheme.Orange, "散", "武器 · 散布", "射击偏差缩小（与卡壳防护二选一）", ref _settings.Spread); break;
+                    case 3: Toggle(panel, rowY, MinTheme.Orange, "卡", "武器 · 卡壳防护", "压低卡壳概率（与散布二选一）", ref _settings.Jam); break;
+                    case 4: Toggle(panel, rowY, MinTheme.Green, "减", "护甲 · 减伤", "受击伤害减少（护甲与插板都吃）", ref _settings.Armor); break;
+                    default: Toggle(panel, rowY, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _settings.Forever); break;
                 }
             });
 
@@ -285,7 +298,7 @@ namespace SentinelMin.UI
         }
 
         /// <summary>画一张卡片并逐行回调（回调只负责行内容，卡片与分隔线由这里画）。</summary>
-        private static float Card(Rect panel, float y, int rows, System.Action<int> drawRow)
+        private static float Card(Rect panel, float y, int rows, System.Action<int, float> drawRow)
         {
             float x = panel.x + 14f;
             float width = panel.width - 28f;
@@ -301,7 +314,7 @@ namespace SentinelMin.UI
                 {
                     MinDraw.Line(new Rect(x + 14f, rowY, width - 28f, 1f), MinTheme.Separator);
                 }
-                drawRow(i);
+                drawRow(i, rowY);
             }
 
             return y + height + 16f;
@@ -363,6 +376,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 
