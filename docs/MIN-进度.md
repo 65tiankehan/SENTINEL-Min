@@ -211,3 +211,16 @@ var equipment = player.InventoryController?.Inventory?.Equipment;
 - 因为 `bodyContent == bodyView`（都按 6 行算），滚动分支压根没触发，看起来"限高没生效"
 
 修法：三页的 `Card(...)` 行数统一改成 `RowCount(0/1/2)`，高度与绘制从此同一个来源；`RowCount(2)` 改回 8。
+
+### 面板位置对齐 F9（2026-11-14）
+
+完整版菜单在 `Main.MenuImGui.cs:281-282` 定位：
+
+```csharp
+_menuWidth = 300f;
+_menuX = Screen.width - _menuWidth - 30f;
+_menuY = 30f;
+```
+
+MIN 面板改用同一套锚点：右上角、右/上各留 30px，不再居中。
+高度上限随之改为 `virtualH - 60f`（上面 30 + 下面 30），超出则在内容区滚动且不显示滚动条。
