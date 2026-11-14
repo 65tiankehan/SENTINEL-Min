@@ -13,7 +13,7 @@ namespace SentinelMin.UI
         private static readonly string[] Tabs = { "保镖", "玩家", "维修" };
         private static readonly string[] TeamLabels = { "3 人", "2 人", "1 人" };
         private static readonly string[] GradeLabels = { "普通", "精良", "极致" };
-        private static readonly string[] CountLabels = { "×1", "×2", "×3" };
+        private static readonly string[] CountLabels = { "×0", "×1", "×2", "×3" };
 
         public bool Visible;
 
@@ -250,12 +250,12 @@ namespace SentinelMin.UI
             {
                 switch (row)
                 {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0], 1); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1], 1); break;
-                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2], 1); break;
-                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3], 1); break;
-                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4], 1); break;
-                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5], 1); break;
+                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0]); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1]); break;
+                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2]); break;
+                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
+                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
+                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
                 }
             });
 
@@ -367,12 +367,15 @@ namespace SentinelMin.UI
             float x = panel.x + 14f;
             float width = panel.width - 28f;
 
-            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), accent, glyph);
-            MinDraw.Text(new Rect(x + 54f, y + 11f, width - 170f, 18f), title, 13, MinTheme.LabelPrimary,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
-            MinDraw.Text(new Rect(x + 54f, y + 30f, width - 170f, 14f), hint, 10, MinTheme.LabelSecondary);
+            float pillW = labels.Length > 3 ? 30f : 38f;
+            float pillsW = labels.Length * pillW;
 
-            float pillsW = labels.Length * 38f;
+            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), accent, glyph);
+            float textW = width - pillsW - 90f;
+            MinDraw.Text(new Rect(x + 54f, y + 11f, textW, 18f), title, 13, MinTheme.LabelPrimary,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            MinDraw.Text(new Rect(x + 54f, y + 30f, textW, 14f), hint, 10, MinTheme.LabelSecondary);
+
             var rect = new Rect(x + width - pillsW - 12f, y + 16f, pillsW, 26f);
 
             int index = selected - firstValue;
@@ -412,6 +415,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 

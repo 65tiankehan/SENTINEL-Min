@@ -94,7 +94,7 @@ namespace SentinelMin.Core
         private MinSettings Normalize()
         {
             if (MedCounts == null || MedCounts.Length != 6) MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
-            for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 1, 3);
+            for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 0, 3);
             if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
             Tab = Mathf.Clamp(Tab, 0, 2);
@@ -113,6 +113,7 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 
 
