@@ -198,48 +198,194 @@ namespace SentinelMin.Core
             }
         }
 
+        /// <summary>
+        /// 找 <c>EFT.BotsController</c>。它不是 UnityEngine.Object，FindObjectsOfType 拿不到，
+        /// 所以按「BotOwner → 接口映射 → GameWorld 字段」三级兜底（完整版 F8 验证过的顺序）。
+        /// </summary>
         private static object FindBotsController()
         {
-            // 4.1.6 的 BotsController 不是 UnityEngine.Object 派生类型，只能按类型反射找场景实例。
+            Type controllerType = Type.GetType("EFT.BotsController, Assembly-CSharp");
+
+            // 策略 1：万一它真是 Unity 对象
+            if (controllerType != null && typeof(UnityEngine.Object).IsAssignableFrom(controllerType))
+            {
+                try
+                {
+                    UnityEngine.Object[] found = UnityEngine.Object.FindObjectsOfType(controllerType);
+                    if (found != null && found.Length > 0)
+                        return found[0];
+                }
+                catch { }
+            }
+
+            // 策略 2：任意一个 BotOwner 身上的 BotsController 属性
             try
             {
-                Type type = Type.GetType("EFT.BotsController, Assembly-CSharp");
-                if (type == null)
-                    return null;
-                UnityEngine.Object[] found = UnityEngine.Object.FindObjectsOfType(type);
-                return found != null && found.Length > 0 ? found[0] : null;
+                BotOwner[] owners = Resources.FindObjectsOfTypeAll<BotOwner>();
+                for (int i = 0; i < owners.Length; i++)
+                {
+                    BotOwner owner = owners[i];
+                    if (owner == null) continue;
+                    PropertyInfo property = typeof(BotOwner).GetProperty(
+                        "BotsController",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (property == null) continue;
+                    object value = property.GetValue(owner, null);
+                    if (value != null)
+                    {
+                        Log("[Min] botscontroller-resolve via=botowner");
+                        return value;
+                    }
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                return null;
+                Log("[Min] botscontroller-botowner-failed " + ex.Message);
             }
+
+            // 策略 3：GameWorld 实现了 IBotGame，显式接口实现要经 interface map 取
+            try
+            {
+                GameWorld world = MinGameState.GameWorld;
+                if (world != null)
+                {
+                    Type botGame = Type.GetType("EFT.IBotGame, Assembly-CSharp");
+                    if (botGame != null && botGame.IsAssignableFrom(world.GetType()))
+                    {
+                        InterfaceMapping map = world.GetType().GetInterfaceMap(botGame);
+                        for (int i = 0; i < map.InterfaceMethods.Length; i++)
+                        {
+                            MethodInfo method = map.InterfaceMethods[i];
+                            if (method.ReturnType != controllerType) continue;
+                            object value = map.TargetMethods[i].Invoke(world, null);
+                            if (value != null)
+                            {
+                                Log("[Min] botscontroller-resolve via=ibotgame method=" + method.Name);
+                                return value;
+                            }
+                        }
+                    }
+
+                    // 策略 4：GameWorld 的属性 / 字段里按类型名找
+                    const BindingFlags flags =
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                    foreach (PropertyInfo p in world.GetType().GetProperties(flags))
+                    {
+                        if (p.GetIndexParameters().Length > 0) continue;
+                        if (p.PropertyType != controllerType) continue;
+                        object value = p.GetValue(world, null);
+                        if (value != null)
+                        {
+                            Log("[Min] botscontroller-resolve via=gameworld-prop " + p.Name);
+                            return value;
+                        }
+                    }
+                    foreach (FieldInfo f in world.GetType().GetFields(flags))
+                    {
+                        if (f.FieldType != controllerType) continue;
+                        object value = f.GetValue(world);
+                        if (value != null)
+                        {
+                            Log("[Min] botscontroller-resolve via=gameworld-field " + f.Name);
+                            return value;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("[Min] botscontroller-gameworld-failed " + ex.Message);
+            }
+
+            Log("[Min] botscontroller-resolve failed");
+            return null;
         }
 
         private static object ResolveBotSpawner(object botsController)
         {
-            if (botsController == null)
-                return null;
+            Type spawnerType = Type.GetType("EFT.BotSpawner, Assembly-CSharp");
+            const BindingFlags flags =
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+            if (botsController != null)
+            {
+                try
+                {
+                    Type type = botsController.GetType();
+
+                    PropertyInfo property = type.GetProperty("BotSpawner", flags);
+                    if (property != null)
+                    {
+                        object value = property.GetValue(botsController, null);
+                        if (value != null)
+                        {
+                            Log("[Min] botspawner-resolve via=property");
+                            return value;
+                        }
+                    }
+
+                    MethodInfo getSpawner = type.GetMethod("GetSpawner", flags);
+                    if (getSpawner != null && getSpawner.GetParameters().Length == 0)
+                    {
+                        object value = getSpawner.Invoke(botsController, null);
+                        if (value != null)
+                        {
+                            Log("[Min] botspawner-resolve via=getspawner");
+                            return value;
+                        }
+                    }
+
+                    foreach (FieldInfo field in type.GetFields(flags))
+                    {
+                        if (spawnerType != null && field.FieldType != spawnerType) continue;
+                        object value = field.GetValue(botsController);
+                        if (value != null)
+                        {
+                            Log("[Min] botspawner-resolve via=field " + field.Name);
+                            return value;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log("[Min] botspawner-resolve-failed " + ex.Message);
+                }
+            }
+
+            // 兜底：GameWorld 上直接挂着的 BotSpawner
             try
             {
-                Type type = botsController.GetType();
-                const BindingFlags flags =
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
-                PropertyInfo property = type.GetProperty("BotSpawner", flags);
-                if (property != null)
-                    return property.GetValue(botsController, null);
-
-                FieldInfo field = type.GetField("BotSpawner", flags)
-                    ?? type.GetField("_botSpawner", flags)
-                    ?? type.GetField("botSpawner", flags);
-                return field?.GetValue(botsController);
+                GameWorld world = MinGameState.GameWorld;
+                if (world != null && spawnerType != null)
+                {
+                    foreach (PropertyInfo p in world.GetType().GetProperties(flags))
+                    {
+                        if (p.GetIndexParameters().Length > 0 || p.PropertyType != spawnerType) continue;
+                        object value = p.GetValue(world, null);
+                        if (value != null)
+                        {
+                            Log("[Min] botspawner-resolve via=gameworld-prop " + p.Name);
+                            return value;
+                        }
+                    }
+                    foreach (FieldInfo f in world.GetType().GetFields(flags))
+                    {
+                        if (f.FieldType != spawnerType) continue;
+                        object value = f.GetValue(world);
+                        if (value != null)
+                        {
+                            Log("[Min] botspawner-resolve via=gameworld-field " + f.Name);
+                            return value;
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
-                Log("[Min] botspawner-resolve-failed " + ex.Message);
-                return null;
+                Log("[Min] botspawner-gameworld-failed " + ex.Message);
             }
+
+            return null;
         }
 
         private static WildSpawnType ResolveWildSpawnType(string role)
@@ -272,3 +418,4 @@ namespace SentinelMin.Core
         }
     }
 }
+

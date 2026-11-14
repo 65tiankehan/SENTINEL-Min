@@ -104,3 +104,19 @@
 卡点：`LoadBundlesAndCreatePools(...)` 返回的 Task 在局内偶发永不完成（资源已在池中时不会回调），`while (!loadTask.IsCompleted) yield return null;` 就是死等。
 
 修法：给等待加 8 秒上限，超时也照样把物品塞进背包，并打 `[Min] med-load-start keys=N` / `[Min] med-load-timeout keys=N` 便于下次判断。
+
+### 「BotSpawner 未就绪」的真因（2026-11-14）
+
+MIN 的 `FindBotsController()` 只有一条路：`UnityEngine.Object.FindObjectsOfType(typeof(EFT.BotsController))`。
+但 4.1.6 的 `EFT.BotsController` **不是 UnityEngine.Object**，这条永远返回 0 个 → 直接落到「BotSpawner 未就绪」。
+
+照完整版（F8 能生成）的四级兜底重写：
+
+| 策略 | 路径 | 日志标记 |
+| --- | --- | --- |
+| 1 | 若 BotsController 是 Unity 对象才 FindObjectsOfType | — |
+| 2 | 任意 `BotOwner.BotsController` 属性 | `via=botowner` |
+| 3 | GameWorld 实现 `IBotGame` → interface map 调返回 BotsController 的方法 | `via=ibotgame method=…` |
+| 4 | GameWorld 的属性 / 字段里按类型精确匹配 | `via=gameworld-prop/field` |
+
+`ResolveBotSpawner` 同样补齐：属性 → `GetSpawner()` 方法 → 按 `EFT.BotSpawner` 类型扫字段 → GameWorld 兜底，日志 `botspawner-resolve via=…`。
