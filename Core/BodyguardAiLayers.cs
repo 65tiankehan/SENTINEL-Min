@@ -2582,11 +2582,45 @@ namespace SentinelMin.Core
 
         /// <summary>
         /// 模型动作 → BigBrain 原生节点类别（纯映射，不做第二遍判断）。
-        /// L2 前这里是 <c>MapIntent(BodyguardIntent)</c>：决策端出 Intent、执行端再翻一次，
-        /// 两份表各改各的。现在 Intent → Action 的翻译收进模型（<c>ActionOf</c>），
-        /// 执行端只认 Action。
-        /// </summary>
+        /// <summary>面板「自主开火」开关：关掉时模型仍会算 Engage，但执行层只走位不扣扳机。</summary>
+        public static bool FireEnabled = true;
+
+        /// <summary>面板「自我治疗」开关：关掉时 Heal / Surgery / Stim 一律降级为跟随。</summary>
+        public static bool SelfHealEnabled = true;
+
+        private static bool IsFiringAction(BodyguardAction action)
+        {
+            return action == BodyguardAction.StandAndShoot
+                || action == BodyguardAction.SuppressFire
+                || action == BodyguardAction.CoverSearch
+                || action == BodyguardAction.AdvanceFire;
+        }
+
+        private static bool IsMedsAction(BodyguardAction action)
+        {
+            return action == BodyguardAction.HealFirstAid
+                || action == BodyguardAction.Surgery
+                || action == BodyguardAction.UseStim;
+        }
+
+        /// <summary>按面板开关裁剪动作，再交回纯映射。</summary>
         public static BodyguardActionKind MapAction(
+            BodyguardAction action)
+        {
+            if (!FireEnabled && IsFiringAction(action))
+            {
+                action = BodyguardAction.Approach;
+            }
+            if (!SelfHealEnabled && IsMedsAction(action))
+            {
+                action = BodyguardAction.FollowMove;
+            }
+
+            return MapActionCore(action);
+        }
+
+        /// <summary>执行端只认 Action。</summary>
+        private static BodyguardActionKind MapActionCore(
             BodyguardAction action)
         {
             switch (action)

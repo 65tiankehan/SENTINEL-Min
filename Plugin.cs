@@ -39,11 +39,14 @@ namespace SentinelMin
         }
 
         private bool _inRaid;
+        private float _autoSpawnAt;
 
         private void Update()
         {
             TrackRaid();
             Core.RepairEnhanceService.Tick(Core.MinSettings.Current);
+            PushSettings();
+            TickAutoSpawn();
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
@@ -72,6 +75,13 @@ namespace SentinelMin
                     Core.BodyguardDoors.Reset();
                     Core.BotSpawnEngine.ResetBundleCache();
                     Core.BodyguardSpawnService.Initialize(message => Logger.LogInfo(message));
+                    // 自动生成留 4 秒：等世界与 BotSpawner 就绪，避免开局那次必然失败。
+                    _autoSpawnAt = Core.MinSettings.Current.AutoSpawn ? Time.time + 4f : 0f;
+                }
+                else
+                {
+                    _autoSpawnAt = 0f;
+                    Core.BodyguardAiRegistry.Clear();
                 }
             }
 
@@ -80,6 +90,24 @@ namespace SentinelMin
             {
                 Logger.LogInfo($"[Min] spawn-result ok={result.Succeeded} role={result.Role} count={result.Count} msg={result.Message}");
             }
+        }
+
+        /// <summary>把面板开关同步进行为 AI：关掉「自主开火」就只走位，关掉「自我治疗」就不打药。</summary>
+        private void PushSettings()
+        {
+            Core.MinSettings settings = Core.MinSettings.Current;
+            if (settings == null) return;
+            Core.BodyguardAiRuntime.FireEnabled = settings.AutoFire;
+            Core.BodyguardAiRuntime.SelfHealEnabled = settings.SelfHeal;
+        }
+
+        private void TickAutoSpawn()
+        {
+            if (!_inRaid || _autoSpawnAt <= 0f || Time.time < _autoSpawnAt) return;
+            _autoSpawnAt = 0f;
+            string message;
+            bool ok = Core.BodyguardSpawnService.SpawnUpTo(Core.MinSettings.Current.TeamSize, out message);
+            Logger.LogInfo("[Min] auto-spawn ok=" + ok + " " + message);
         }
 
         private void OnGUI()

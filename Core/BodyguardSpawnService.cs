@@ -101,6 +101,26 @@ namespace SentinelMin.Core
         }
 
         /// <summary>已编入的保镖数量（面板显示 3/3 已就位）。</summary>
+        /// <summary>补到目标人数：已经够数就不再生，避免重复点按钮堆出一倍的人。</summary>
+        public static bool SpawnUpTo(int target, out string message)
+        {
+            int current = FollowerCount();
+            int need = target - current;
+            if (need <= 0)
+            {
+                message = "已经有 " + current + " 名保镖";
+                return true;
+            }
+
+            if (!Spawn(need, out message))
+            {
+                return false;
+            }
+
+            message = "补 " + need + " 名（原有 " + current + " 名）";
+            return true;
+        }
+
         public static int FollowerCount()
         {
             try { return BodyguardAiRegistry.Snapshot().Count; }

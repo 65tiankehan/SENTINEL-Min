@@ -154,6 +154,15 @@ namespace SentinelMin.Core
             }
         }
 
+        /// <summary>退局时清空注册表：BotOwner 已经销毁，留着只会让读数停在上一局。</summary>
+        public static void Clear()
+        {
+            lock (Order)
+            {
+                Order.Clear();
+            }
+        }
+
         public static bool TryGet(
             BotOwner botOwner,
             out BodyguardAiRegistration registration)

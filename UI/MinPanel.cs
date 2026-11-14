@@ -214,7 +214,7 @@ namespace SentinelMin.UI
             if (MinDraw.Primary(primary, spawnLabel, "点击后在你身边空位落地"))
             {
                 string message;
-                bool ok = Core.BodyguardSpawnService.Spawn(_settings.TeamSize, out message);
+                bool ok = Core.BodyguardSpawnService.SpawnUpTo(_settings.TeamSize, out message);
                 Flash(message, !ok);
                 MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
