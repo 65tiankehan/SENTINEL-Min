@@ -33,6 +33,8 @@ namespace SentinelMin.UI
             if (!Visible) return;
             MinDraw.Init();
             if (!MinDraw.Ready) return;
+            MinAudio.Init();
+            MinAudio.Configure(_settings.Sound, 0.55f);
 
             float scale = Mathf.Clamp(Screen.height / 1080f, 0.85f, 1.75f);
             Matrix4x4 previous = GUI.matrix;
@@ -113,7 +115,7 @@ namespace SentinelMin.UI
         {
             switch (tab)
             {
-                case 0: return 4;
+                case 0: return 5;
                 case 1: return 6;
                 default: return 6;
             }
@@ -147,6 +149,7 @@ namespace SentinelMin.UI
             {
                 _settings.Tab = next;
                 _statusText = string.Empty;
+                MinAudio.Play(MinSound.Tab);
             }
             return y + MinTheme.SegHeight + 16f;
         }
@@ -175,20 +178,23 @@ namespace SentinelMin.UI
                 string message;
                 bool ok = Core.BodyguardSpawnService.Spawn(_settings.TeamSize, out message);
                 Flash(message, !ok);
+                MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
             if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight), "集结"))
             {
                 Flash("集结逻辑在 M2b 接入");
+                MinAudio.Play(MinSound.Tap);
             }
             if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight), "解散"))
             {
                 Flash("解散逻辑在 M2b 接入");
+                MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
             // 队伍分组
             GroupTitle(panel, ref y, "队伍", StatusText());
-            y = Card(panel, y, 4, (row, rowY) =>
+            y = Card(panel, y, 5, (row, rowY) =>
             {
                 switch (row)
                 {
@@ -204,9 +210,13 @@ namespace SentinelMin.UI
                         Toggle(panel, rowY, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
                             ref _settings.AutoFire);
                         break;
-                    default:
+                    case 3:
                         Toggle(panel, rowY, MinTheme.Red, "疗", "自我治疗", "残血包扎、骨折手术、有药打针",
                             ref _settings.SelfHeal);
+                        break;
+                    default:
+                        Toggle(panel, rowY, MinTheme.Cyan, "声", "面板音效", "iOS 26 口径的轻点击声，跟着面板一起关",
+                            ref _settings.Sound);
                         break;
                 }
             });
@@ -223,10 +233,12 @@ namespace SentinelMin.UI
             if (MinDraw.Primary(primary, "发放到背包", "只放勾选的，不覆盖已有物品"))
             {
                 Flash("M0 壳：发放逻辑在 M3 接入");
+                MinAudio.Play(MinSound.Primary);
             }
             if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight), "全选"))
             {
                 for (int i = 0; i < _settings.MedCounts.Length; i++) _settings.MedCounts[i] = 3;
+                MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
@@ -257,10 +269,12 @@ namespace SentinelMin.UI
             if (MinDraw.Primary(primary, "立即应用", "对当前身上的装备生效"))
             {
                 Flash("M0 壳：附魔写入在 M3 接入");
+                MinAudio.Play(MinSound.Primary);
             }
             if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight), "清除强化"))
             {
                 Flash("M0 壳：清除逻辑在 M3 接入");
+                MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
@@ -333,7 +347,9 @@ namespace SentinelMin.UI
                 MinTheme.LabelSecondary);
 
             var swRect = new Rect(x + width - 60f, y + 15f, MinTheme.SwitchWidth, MinTheme.SwitchHeight);
+            bool before = value;
             value = MinDraw.Switch(swRect, value);
+            if (before != value) MinAudio.Play(MinSound.Toggle);
         }
 
         private static void Pill(Rect panel, float y, Color accent, string glyph,
@@ -349,7 +365,9 @@ namespace SentinelMin.UI
 
             float pillsW = labels.Length * 38f;
             var rect = new Rect(x + width - pillsW - 12f, y + 16f, pillsW, 26f);
+            int previousSelected = selected;
             selected = MinDraw.Pill(rect, labels, selected);
+            if (previousSelected != selected) MinAudio.Play(MinSound.Tap);
         }
 
         private void Flash(string text, bool bad = false)
@@ -376,6 +394,9 @@ namespace SentinelMin.UI
         }
     }
 }
+
+
+
 
 
 

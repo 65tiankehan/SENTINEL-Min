@@ -45,6 +45,7 @@ namespace SentinelMin
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
+                UI.MinAudio.Play(_panel.Visible ? UI.MinSound.Primary : UI.MinSound.Close);
                 if (!_panel.Visible) _panel.Flush();
                 Log.LogInfo("[MIN] panel " + (_panel.Visible ? "shown" : "hidden"));
                 return;
@@ -95,6 +96,7 @@ namespace SentinelMin
         }
     }
 }
+
 
 
 

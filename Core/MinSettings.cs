@@ -16,6 +16,9 @@ namespace SentinelMin.Core
         // 保镖
         public bool AutoSpawn = true;
         public bool AutoFire = true;
+        /// <summary>面板音效开关（iOS 26 口径的轻点击声）。</summary>
+        public bool Sound = true;
+
         public bool SelfHeal = true;
         public int TeamSize = 0;            // 0=3 人，1=2 人，2=1 人
 
@@ -94,7 +97,7 @@ namespace SentinelMin.Core
         public string Snapshot()
         {
             return string.Concat(
-                AutoSpawn ? "1" : "0", AutoFire ? "1" : "0", SelfHeal ? "1" : "0",
+                AutoSpawn ? "1" : "0", AutoFire ? "1" : "0", SelfHeal ? "1" : "0", Sound ? "1" : "0",
                 "|", TeamSize, "|",
                 MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
@@ -102,3 +105,5 @@ namespace SentinelMin.Core
         }
     }
 }
+
+

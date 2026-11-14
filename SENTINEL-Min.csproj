@@ -63,6 +63,10 @@
       <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\DissonanceVoip.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.AIModule">
       <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.AIModule.dll</HintPath>
       <Private>false</Private>
@@ -107,6 +111,7 @@
   </ItemGroup>
 
 </Project>
+
 
 
 
