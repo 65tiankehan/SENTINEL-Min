@@ -1,0 +1,104 @@
+using System;
+using System.IO;
+using Newtonsoft.Json;
+using UnityEngine;
+
+namespace SentinelMin.Core
+{
+    /// <summary>
+    /// MIN 的设置持久化（`BepInEx\config\SENTINEL-Min.json`）。
+    ///
+    /// 只用 Newtonsoft（EFT 自带），不额外引入依赖；读写全程 try/catch，
+    /// 配置损坏时回落到默认值并继续工作，绝不因为一个 JSON 让 mod 起不来。
+    /// </summary>
+    public sealed class MinSettings
+    {
+        // 保镖
+        public bool AutoSpawn = true;
+        public bool AutoFire = true;
+        public bool SelfHeal = true;
+        public int TeamSize = 0;            // 0=3 人，1=2 人，2=1 人
+
+        // 玩家：医疗六样，每样 1~3 个
+        public int[] MedCounts = { 2, 1, 2, 1, 2, 1 };
+
+        // 维修
+        public bool Enhance = true;
+        public bool Spread = true;
+        public bool Jam;
+        public bool Armor = true;
+        public bool Forever = true;
+        public int Grade = 1;
+
+        // 界面
+        public int Tab;
+
+        [JsonIgnore] public string FilePath => ResolvePath();
+
+        private static string ResolvePath()
+        {
+            try
+            {
+                return Path.Combine(Application.dataPath, "..", "BepInEx", "config", "SENTINEL-Min.json");
+            }
+            catch
+            {
+                return "SENTINEL-Min.json";
+            }
+        }
+
+        public static MinSettings Load()
+        {
+            try
+            {
+                string path = ResolvePath();
+                if (File.Exists(path))
+                {
+                    var loaded = JsonConvert.DeserializeObject<MinSettings>(File.ReadAllText(path));
+                    if (loaded != null) return loaded.Normalize();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[MIN] 设置读取失败，用默认值: " + ex.Message);
+            }
+            return new MinSettings();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                string path = ResolvePath();
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[MIN] 设置保存失败: " + ex.Message);
+            }
+        }
+
+        private MinSettings Normalize()
+        {
+            if (MedCounts == null || MedCounts.Length != 6) MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
+            for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 1, 3);
+            TeamSize = Mathf.Clamp(TeamSize, 0, 2);
+            Grade = Mathf.Clamp(Grade, 0, 2);
+            Tab = Mathf.Clamp(Tab, 0, 2);
+            return this;
+        }
+
+        /// <summary>把当前状态压成一行，用于判断"有没有变"（变了才落盘）。</summary>
+        public string Snapshot()
+        {
+            return string.Concat(
+                AutoSpawn ? "1" : "0", AutoFire ? "1" : "0", SelfHeal ? "1" : "0",
+                "|", TeamSize, "|",
+                MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
+                Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
+                Forever ? "1" : "0", "|", Grade, "|", Tab);
+        }
+    }
+}

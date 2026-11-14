@@ -31,7 +31,8 @@ namespace SentinelMin
             // 默认 F7：完整版 SENTINEL 的菜单是 F8，两个一起装时不要抢同一个键。
             _toggleKey = Config.Bind("General", "ToggleKey", KeyCode.F7, "开关 MIN 面板的按键");
 
-            _panel = new MinPanel();
+            var settings = Core.MinSettings.Load();
+            _panel = new MinPanel(settings);
             Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；" + _toggleKey.Value + " 开关面板");
         }
 
@@ -40,6 +41,7 @@ namespace SentinelMin
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
+                if (!_panel.Visible) _panel.Flush();
                 Log.LogInfo("[MIN] panel " + (_panel.Visible ? "shown" : "hidden"));
                 return;
             }
@@ -47,6 +49,7 @@ namespace SentinelMin
             if (_panel.Visible && Input.GetKeyDown(KeyCode.Escape))
             {
                 _panel.Visible = false;
+                _panel.Flush();
             }
         }
 
@@ -61,8 +64,10 @@ namespace SentinelMin
             {
                 Log.LogWarning("[MIN] 面板绘制失败: " + ex);
                 _panel.Visible = false;
+                _panel.Flush();
             }
         }
     }
 }
+
 

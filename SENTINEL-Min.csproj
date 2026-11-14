@@ -54,6 +54,11 @@
       <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
       <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
@@ -82,3 +87,6 @@
   </ItemGroup>
 
 </Project>
+
+
+
