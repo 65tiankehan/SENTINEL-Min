@@ -1,0 +1,357 @@
+using UnityEngine;
+
+namespace SentinelMin.UI
+{
+    /// <summary>
+    /// MIN 面板（M0/M1 壳）：三个页签 · 保镖 / 玩家 / 维修。
+    /// 视觉参照 `docs/design/panel-dark-board-v5.html`；此时只有控件与本地状态，尚未接功能。
+    /// </summary>
+    internal sealed class MinPanel
+    {
+        private const float PanelWidth = MinTheme.PanelWidth;
+
+        private static readonly string[] Tabs = { "保镖", "玩家", "维修" };
+        private static readonly string[] TeamLabels = { "3 人", "2 人", "1 人" };
+        private static readonly string[] GradeLabels = { "普通", "精良", "极致" };
+        private static readonly string[] CountLabels = { "×1", "×2", "×3" };
+
+        public bool Visible;
+
+        private int _tab;
+
+        // 保镖
+        private bool _autoSpawn = true;
+        private bool _autoFire = true;
+        private bool _selfHeal = true;
+        private int _teamSize;
+        private float _statusFlash;
+        private string _statusText = string.Empty;
+
+        // 玩家：医疗六样，每样 1~3 个
+        private readonly int[] _medCount = { 2, 1, 2, 1, 2, 1 };
+
+        // 维修
+        private bool _enhance = true;
+        private bool _spread = true;
+        private bool _jam;
+        private bool _armor = true;
+        private bool _forever = true;
+        private int _grade = 1;
+
+        public void Draw()
+        {
+            if (!Visible) return;
+            MinDraw.Init();
+            if (!MinDraw.Ready) return;
+
+            float scale = Mathf.Clamp(Screen.height / 1080f, 0.85f, 1.75f);
+            Matrix4x4 previous = GUI.matrix;
+            float previousScale = MinDraw.Scale;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            MinDraw.Scale = scale;
+
+            try
+            {
+                float virtualW = Screen.width / scale;
+                float virtualH = Screen.height / scale;
+                float height = ContentHeight(_tab);
+                var rect = new Rect(
+                    Mathf.Round((virtualW - PanelWidth) * 0.5f),
+                    Mathf.Round((virtualH - height) * 0.5f),
+                    PanelWidth,
+                    height);
+
+                MinDraw.Round(new Rect(rect.x - 1f, rect.y - 1f, rect.width + 2f, rect.height + 2f),
+                    MinTheme.PanelBorder, MinTheme.PanelRadius + 1f);
+                MinDraw.Round(rect, MinTheme.PanelBg, MinTheme.PanelRadius);
+
+                float y = rect.y;
+                y = DrawHeader(rect, y);
+                y = DrawTabs(rect, y);
+                y = DrawBody(rect, y);
+                DrawFooter(rect, y);
+            }
+            finally
+            {
+                GUI.matrix = previous;
+                MinDraw.Scale = previousScale;
+            }
+        }
+
+        // ── 高度 ───────────────────────────────────────────────
+        private static float ContentHeight(int tab)
+        {
+            float header = 64f;
+            float tabs = 50f;
+            float actions = 68f;
+            float groupTitle = 26f;
+            float rows = RowCount(tab) * MinTheme.RowHeight + 2f;
+            float footer = 34f;
+            return header + tabs + actions + groupTitle + rows + footer;
+        }
+
+        private static int RowCount(int tab)
+        {
+            switch (tab)
+            {
+                case 0: return 4;
+                case 1: return 6;
+                default: return 6;
+            }
+        }
+
+        // ── 头部 ───────────────────────────────────────────────
+        private float DrawHeader(Rect panel, float y)
+        {
+            float left = panel.x + 20f;
+            var mark = new Rect(left, y + 16f, 30f, 30f);
+            MinDraw.Round(mark, new Color32(243, 201, 119, 255), 9f);
+            MinDraw.Text(mark, "S", 15, new Color32(59, 42, 5, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            MinDraw.Text(new Rect(left + 40f, y + 13f, 200f, 18f), Shared.BuildInfo.ProductName, 15,
+                MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            MinDraw.Text(new Rect(left + 40f, y + 32f, 220f, 14f), Shared.BuildInfo.DisplayLine, 11,
+                MinTheme.LabelTertiary);
+
+            MinDraw.Text(new Rect(panel.x + panel.width - 100f, y + 18f, 80f, 14f), "v" + Shared.BuildInfo.Version,
+                11, MinTheme.LabelTertiary, TextAnchor.MiddleRight);
+
+            return y + 64f;
+        }
+
+        // ── 页签 ───────────────────────────────────────────────
+        private float DrawTabs(Rect panel, float y)
+        {
+            var rect = new Rect(panel.x + 16f, y, panel.width - 32f, MinTheme.SegHeight);
+            int next = MinDraw.Segment(rect, Tabs, _tab);
+            if (next != _tab)
+            {
+                _tab = next;
+                _statusText = string.Empty;
+            }
+            return y + MinTheme.SegHeight + 16f;
+        }
+
+        // ── 主体 ───────────────────────────────────────────────
+        private float DrawBody(Rect panel, float y)
+        {
+            switch (_tab)
+            {
+                case 0: return DrawBodyguard(panel, y);
+                case 1: return DrawPlayer(panel, y);
+                default: return DrawRepair(panel, y);
+            }
+        }
+
+        private float DrawBodyguard(Rect panel, float y)
+        {
+            float width = panel.width - 32f;
+            float x = panel.x + 16f;
+
+            // 主按钮组：生成 / 集结 / 解散
+            var primary = new Rect(x, y, width - 128f, MinTheme.ActionHeight);
+            if (MinDraw.Primary(primary, "生成 3 名保镖", "点击后在你身边空位落地"))
+            {
+                Flash("M0 壳：生成逻辑在 M2 接入");
+            }
+            if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight), "集结"))
+            {
+                Flash("M0 壳：集结逻辑在 M2 接入");
+            }
+            if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight), "解散"))
+            {
+                Flash("M0 壳：解散逻辑在 M2 接入");
+            }
+            y += MinTheme.ActionHeight + 16f;
+
+            // 队伍分组
+            GroupTitle(panel, ref y, "队伍", StatusText());
+            y = Card(panel, y, 4, row =>
+            {
+                switch (row)
+                {
+                    case 0:
+                        Toggle(panel, y, MinTheme.Blue, "自", "随战局自动生成", "进图就不用管；手动生成按钮始终可用",
+                            ref _autoSpawn);
+                        break;
+                    case 1:
+                        Pill(panel, y, MinTheme.Green, "队", "跟随编队", "V 字三槽位，掉队自动补位",
+                            TeamLabels, ref _teamSize);
+                        break;
+                    case 2:
+                        Toggle(panel, y, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
+                            ref _autoFire);
+                        break;
+                    default:
+                        Toggle(panel, y, MinTheme.Red, "疗", "自我治疗", "残血包扎、骨折手术、有药打针",
+                            ref _selfHeal);
+                        break;
+                }
+            });
+
+            return y;
+        }
+
+        private float DrawPlayer(Rect panel, float y)
+        {
+            float width = panel.width - 32f;
+            float x = panel.x + 16f;
+
+            var primary = new Rect(x, y, width - 74f, MinTheme.ActionHeight);
+            if (MinDraw.Primary(primary, "发放到背包", "只放勾选的，不覆盖已有物品"))
+            {
+                Flash("M0 壳：发放逻辑在 M3 接入");
+            }
+            if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight), "全选"))
+            {
+                for (int i = 0; i < _medCount.Length; i++) _medCount[i] = 3;
+            }
+            y += MinTheme.ActionHeight + 16f;
+
+            GroupTitle(panel, ref y, "医疗物品", "勾选数量后点上方「发放」");
+
+            y = Card(panel, y, 6, row =>
+            {
+                switch (row)
+                {
+                    case 0: Pill(panel, y, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _medCount[0]); break;
+                    case 1: Pill(panel, y, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _medCount[1]); break;
+                    case 2: Pill(panel, y, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _medCount[2]); break;
+                    case 3: Pill(panel, y, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _medCount[3]); break;
+                    case 4: Pill(panel, y, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _medCount[4]); break;
+                    default: Pill(panel, y, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _medCount[5]); break;
+                }
+            });
+
+            return y;
+        }
+
+        private float DrawRepair(Rect panel, float y)
+        {
+            float width = panel.width - 32f;
+            float x = panel.x + 16f;
+
+            var primary = new Rect(x, y, width - 90f, MinTheme.ActionHeight);
+            if (MinDraw.Primary(primary, "立即应用", "对当前身上的装备生效"))
+            {
+                Flash("M0 壳：附魔写入在 M3 接入");
+            }
+            if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight), "清除强化"))
+            {
+                Flash("M0 壳：清除逻辑在 M3 接入");
+            }
+            y += MinTheme.ActionHeight + 16f;
+
+            GroupTitle(panel, ref y, "装备强化", "已应用 0 件");
+
+            y = Card(panel, y, 6, row =>
+            {
+                switch (row)
+                {
+                    case 0: Toggle(panel, y, MinTheme.Blue, "启", "启用", "给身上的武器与护甲写入原版维修附魔", ref _enhance); break;
+                    case 1: Pill(panel, y, MinTheme.Indigo, "强", "强度", "普通 8% · 精良 12% · 极致 15%", GradeLabels, ref _grade); break;
+                    case 2: Toggle(panel, y, MinTheme.Orange, "散", "武器 · 散布", "射击偏差缩小（与卡壳防护二选一）", ref _spread); break;
+                    case 3: Toggle(panel, y, MinTheme.Orange, "卡", "武器 · 卡壳防护", "压低卡壳概率（与散布二选一）", ref _jam); break;
+                    case 4: Toggle(panel, y, MinTheme.Green, "减", "护甲 · 减伤", "受击伤害减少（护甲与插板都吃）", ref _armor); break;
+                    default: Toggle(panel, y, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _forever); break;
+                }
+            });
+
+            return y;
+        }
+
+        // ── 组件 ───────────────────────────────────────────────
+        private static void GroupTitle(Rect panel, ref float y, string title, string meta)
+        {
+            float x = panel.x + 22f;
+            float width = panel.width - 44f;
+            MinDraw.Text(new Rect(x, y, width - 120f, 20f), title, 12, MinTheme.LabelSecondary,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (!string.IsNullOrEmpty(meta))
+            {
+                MinDraw.Text(new Rect(x + width - 240f, y, 240f, 20f), meta, 11, MinTheme.LabelTertiary,
+                    TextAnchor.MiddleRight);
+            }
+            y += 20f + 6f;
+        }
+
+        /// <summary>画一张卡片并逐行回调（回调只负责行内容，卡片与分隔线由这里画）。</summary>
+        private static float Card(Rect panel, float y, int rows, System.Action<int> drawRow)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+            float height = rows * MinTheme.RowHeight + 2f;
+            var card = new Rect(x, y, width, height);
+
+            MinDraw.Round(card, MinTheme.CardBg, MinTheme.CardRadius);
+
+            for (int i = 0; i < rows; i++)
+            {
+                float rowY = y + 1f + i * MinTheme.RowHeight;
+                if (i > 0)
+                {
+                    MinDraw.Line(new Rect(x + 14f, rowY, width - 28f, 1f), MinTheme.Separator);
+                }
+                drawRow(i);
+            }
+
+            return y + height + 16f;
+        }
+
+        private static void Toggle(Rect panel, float y, Color accent, string glyph,
+            string title, string hint, ref bool value)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+
+            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), accent, glyph);
+            MinDraw.Text(new Rect(x + 54f, y + 11f, width - 130f, 18f), title, 13,
+                MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            MinDraw.Text(new Rect(x + 54f, y + 30f, width - 130f, 14f), hint, 10,
+                MinTheme.LabelSecondary);
+
+            var swRect = new Rect(x + width - 60f, y + 15f, MinTheme.SwitchWidth, MinTheme.SwitchHeight);
+            value = MinDraw.Switch(swRect, value);
+        }
+
+        private static void Pill(Rect panel, float y, Color accent, string glyph,
+            string title, string hint, string[] labels, ref int selected)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+
+            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), accent, glyph);
+            MinDraw.Text(new Rect(x + 54f, y + 11f, width - 170f, 18f), title, 13, MinTheme.LabelPrimary,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            MinDraw.Text(new Rect(x + 54f, y + 30f, width - 170f, 14f), hint, 10, MinTheme.LabelSecondary);
+
+            float pillsW = labels.Length * 38f;
+            var rect = new Rect(x + width - pillsW - 12f, y + 16f, pillsW, 26f);
+            selected = MinDraw.Pill(rect, labels, selected);
+        }
+
+        private void Flash(string text)
+        {
+            _statusText = text;
+            _statusFlash = Time.realtimeSinceStartup;
+        }
+
+        private string StatusText()
+        {
+            if (string.IsNullOrEmpty(_statusText)) return "3 / 3 已就位";
+            return Time.realtimeSinceStartup - _statusFlash < 3.5f ? _statusText : "3 / 3 已就位";
+        }
+
+        private static void DrawFooter(Rect panel, float y)
+        {
+            float x = panel.x + 20f;
+            float width = panel.width - 40f;
+            MinDraw.Text(new Rect(x, y, width * 0.5f, 16f), "SPT " + Shared.BuildInfo.SptVersion, 10,
+                MinTheme.LabelTertiary);
+            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f), "F8 收起", 10,
+                MinTheme.LabelTertiary, TextAnchor.MiddleRight);
+        }
+    }
+}
+
+

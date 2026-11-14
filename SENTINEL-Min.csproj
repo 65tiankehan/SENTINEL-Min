@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SENTINEL.Min</AssemblyName>
+    <RootNamespace>SentinelMin</RootNamespace>
+
+    <!-- 版本号唯一真相源：Shared\BuildInfo.cs 的 const string Version -->
+    <MinVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Shared\BuildInfo.cs')), 'const string Version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value)</MinVersion>
+    <Version>$(MinVersion)</Version>
+    <AssemblyVersion>$(MinVersion).0</AssemblyVersion>
+    <FileVersion>$(MinVersion).0</FileVersion>
+    <ProductVersion>$(MinVersion)</ProductVersion>
+    <InformationalVersion>$(MinVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\Release\</OutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <!-- SPT 客户端目录；构建时用 -p:SptClientDir=E:\EFT 覆盖 -->
+    <SptClientDir Condition="'$(SptClientDir)' == ''">E:\EFT</SptClientDir>
+    <AssemblySearchPaths>{HintPathFromItem};$(ReferencePath);{TargetFrameworkDirectory};{AssemblyFoldersFromConfig};{AssemblyFolders};{GAC};{RawFileName}</AssemblySearchPaths>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(SptClientDir)\BepInEx\core\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(SptClientDir)\BepInEx\core\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(SptClientDir)\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- BigBrain（保镖适配器用）。缺省时跳过，不影响面板壳构建。 -->
+  <PropertyGroup>
+    <BigBrainRef Condition="'$(BigBrainRef)' == '' AND Exists('$(MSBuildProjectDirectory)\Ref\DrakiaXYZ-BigBrain.dll')">$(MSBuildProjectDirectory)\Ref\DrakiaXYZ-BigBrain.dll</BigBrainRef>
+    <BigBrainRef Condition="'$(BigBrainRef)' == '' AND Exists('$(SptClientDir)\BepInEx\plugins\DrakiaXYZ-BigBrain\DrakiaXYZ-BigBrain.dll')">$(SptClientDir)\BepInEx\plugins\DrakiaXYZ-BigBrain\DrakiaXYZ-BigBrain.dll</BigBrainRef>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="DrakiaXYZ-BigBrain" Condition="'$(BigBrainRef)' != ''">
+      <HintPath>$(BigBrainRef)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Plugin.cs" />
+    <Compile Include="Shared\**\*.cs" />
+    <Compile Include="UI\**\*.cs" />
+    <Compile Include="Core\**\*.cs" />
+    <Compile Include="Features\**\*.cs" />
+  </ItemGroup>
+
+</Project>
