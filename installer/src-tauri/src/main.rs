@@ -1,0 +1,279 @@
+use std::fs;
+use std::io::{Cursor, Write};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use tauri::Manager;
+
+const PAYLOAD: &[u8] = include_bytes!("../payload/payload.zip");
+const PRODUCT: &str = "SENTINEL MIN";
+const VERSION: &str = "0.1.0";
+const CLIENT_DIR: &str = "BepInEx/plugins/SENTINEL.Min";
+const SERVER_DIR: &str = "SPT_Runtime/user/mods/SENTINEL.Min.Server";
+const CONFIG_FILE: &str = "BepInEx/config/SENTINEL-Min.json";
+
+#[derive(Serialize, Clone, Default)]
+pub struct Detection {
+    pub root: String,
+    pub has_game: bool,
+    pub has_bepinex: bool,
+    pub has_server_root: bool,
+    pub has_bigbrain: bool,
+    pub installed: bool,
+    pub message: String,
+}
+
+#[derive(Serialize, Clone, Default)]
+pub struct Report {
+    pub ok: bool,
+    pub files: Vec<String>,
+    pub bytes: u64,
+    pub message: String,
+}
+
+fn normalize_root(input: &str) -> PathBuf {
+    let trimmed = input.trim().trim_matches('"');
+    PathBuf::from(trimmed)
+}
+
+fn check(root: &Path) -> Detection {
+    let has_game = root.join("EscapeFromTarkov.exe").is_file();
+    let has_bepinex = root.join("BepInEx").is_dir();
+    let has_server_root = root.join("SPT_Runtime/user/mods").is_dir() || root.join("user/mods").is_dir();
+    let has_bigbrain = root
+        .join("BepInEx/plugins/DrakiaXYZ-BigBrain/DrakiaXYZ-BigBrain.dll")
+        .is_file();
+    let installed = root.join(CLIENT_DIR).join("SENTINEL.Min.dll").is_file();
+
+    let mut missing = Vec::new();
+    if !has_game {
+        missing.push("找不到 EscapeFromTarkov.exe");
+    }
+    if !has_bepinex {
+        missing.push("找不到 BepInEx");
+    }
+    if !has_server_root {
+        missing.push("找不到 SPT_Runtime/user/mods");
+    }
+    if !has_bigbrain {
+        missing.push("未检测到 BigBrain（保镖能生成但不会动）");
+    }
+
+    Detection {
+        root: root.to_string_lossy().to_string(),
+        has_game,
+        has_bepinex,
+        has_server_root,
+        has_bigbrain,
+        installed,
+        message: if missing.is_empty() {
+            "环境正常".to_string()
+        } else {
+            missing.join("；")
+        },
+    }
+}
+
+fn server_mod_dir(root: &Path) -> PathBuf {
+    if root.join("SPT_Runtime/user/mods").is_dir() {
+        root.join(SERVER_DIR)
+    } else {
+        root.join("user/mods/SENTINEL.Min.Server")
+    }
+}
+
+fn extract_to(root: &Path) -> Result<(Vec<String>, u64), String> {
+    let mut archive =
+        zip::ZipArchive::new(Cursor::new(PAYLOAD)).map_err(|e| format!("载荷损坏：{e}"))?;
+    let mut files = Vec::new();
+    let mut bytes = 0u64;
+
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).map_err(|e| format!("读取载荷失败：{e}"))?;
+        let name = entry.name().replace('\\', "/");
+        if name.contains("..") {
+            continue;
+        }
+        if name.ends_with('/') {
+            continue;
+        }
+
+        // 服务端模组目录可能在 SPT_Runtime/user/mods 或 user/mods 两处，按实际存在的那条落盘。
+        let relative = if name.starts_with("SPT_Runtime/") && !root.join("SPT_Runtime/user/mods").is_dir() {
+            name.trim_start_matches("SPT_Runtime/").to_string()
+        } else {
+            name.clone()
+        };
+
+        let target = root.join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("建目录失败 {}：{e}", parent.display()))?;
+        }
+
+        let mut buffer = Vec::new();
+        std::io::copy(&mut entry, &mut buffer).map_err(|e| format!("解压失败 {name}：{e}"))?;
+        let mut file = fs::File::create(&target).map_err(|e| format!("写入失败 {}：{e}", target.display()))?;
+        file.write_all(&buffer).map_err(|e| format!("写入失败 {}：{e}", target.display()))?;
+
+        bytes += buffer.len() as u64;
+        files.push(relative);
+    }
+
+    Ok((files, bytes))
+}
+
+#[tauri::command]
+fn detect_path(root: String) -> Detection {
+    check(&normalize_root(&root))
+}
+
+#[tauri::command]
+fn install(root: String) -> Report {
+    let base = normalize_root(&root);
+    if !base.join("BepInEx").is_dir() {
+        return Report {
+            ok: false,
+            message: "这个目录里没有 BepInEx，先确认选的是游戏根目录。".into(),
+            ..Default::default()
+        };
+    }
+
+    match extract_to(&base) {
+        Ok((files, bytes)) => {
+            write_uninstall_entry(&base);
+            Report {
+                ok: true,
+                files,
+                bytes,
+                message: format!("已安装 {} 个文件（{} KB）", bytes / 1024, bytes / 1024),
+            }
+        }
+        Err(error) => Report {
+            ok: false,
+            message: error,
+            ..Default::default()
+        },
+    }
+}
+
+#[tauri::command]
+fn uninstall(root: String, keep_config: bool) -> Report {
+    let base = normalize_root(&root);
+    let mut removed = Vec::new();
+
+    for dir in [CLIENT_DIR, SERVER_DIR] {
+        let path = base.join(dir.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if path.exists() {
+            let _ = fs::remove_dir_all(&path);
+            removed.push(dir.to_string());
+        }
+    }
+    let legacy = base.join("user/mods/SENTINEL.Min.Server");
+    if legacy.exists() {
+        let _ = fs::remove_dir_all(&legacy);
+        removed.push("user/mods/SENTINEL.Min.Server".to_string());
+    }
+
+    if !keep_config {
+        let config = base.join(CONFIG_FILE.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if config.is_file() {
+            let _ = fs::remove_file(&config);
+            removed.push(CONFIG_FILE.to_string());
+        }
+    }
+
+    remove_uninstall_entry();
+
+    Report {
+        ok: true,
+        files: removed,
+        bytes: 0,
+        message: if keep_config {
+            "已卸载，设置文件保留".into()
+        } else {
+            "已卸载，设置一并删除".into()
+        },
+    }
+}
+
+#[tauri::command]
+fn open_path(path: String) {
+    let target = normalize_root(&path);
+    if target.exists() {
+        let _ = std::process::Command::new("explorer").arg(target).spawn();
+    }
+}
+
+#[tauri::command]
+fn close_window(window: tauri::Window) {
+    let _ = window.close();
+}
+
+#[tauri::command]
+fn product_info() -> serde_json::Value {
+    serde_json::json!({
+        "name": PRODUCT,
+        "version": VERSION,
+        "client": CLIENT_DIR,
+        "server": SERVER_DIR,
+        "config": CONFIG_FILE,
+        "payloadBytes": PAYLOAD.len(),
+    })
+}
+
+#[cfg(windows)]
+fn write_uninstall_entry(root: &Path) {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let exe = std::env::current_exe().unwrap_or_default();
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    if let Ok(key) = hkcu.create_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SENTINEL MIN") {
+        let key = key.0;
+        let _ = key.set_value("DisplayName", &PRODUCT);
+        let _ = key.set_value("DisplayVersion", &VERSION);
+        let _ = key.set_value("Publisher", &"passionYang");
+        let _ = key.set_value("InstallLocation", &root.to_string_lossy().to_string());
+        let _ = key.set_value("UninstallString", &format!("\"{}\" --uninstall", exe.to_string_lossy()));
+        let _ = key.set_value("NoModify", &1u32);
+        let _ = key.set_value("NoRepair", &1u32);
+    }
+}
+
+#[cfg(not(windows))]
+fn write_uninstall_entry(_root: &Path) {}
+
+#[cfg(windows)]
+fn remove_uninstall_entry() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let _ = hkcu.delete_subkey_all(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SENTINEL MIN");
+}
+
+#[cfg(not(windows))]
+fn remove_uninstall_entry() {}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            detect_path,
+            install,
+            uninstall,
+            open_path,
+            close_window,
+            product_info
+        ])
+        .setup(|app| {
+            if std::env::args().any(|arg| arg == "--uninstall") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("window.__START_UNINSTALL__ = true;");
+                }
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("SENTINEL MIN 安装器启动失败");
+}

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>SENTINEL MIN · 安装器设计稿 v2</title>
+<style>
+  :root{
+    --bg:#000; --bg2:#1c1c1e; --bg3:#2c2c2e; --bg4:#3a3a3c;
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.65);
+    --blue:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a;
+    --indigo:#5e5ce6; --cyan:#64d2ff; --purple:#bf5af2; --brown:#ac8e68;
+  }
+  *{box-sizing:border-box; -webkit-font-smoothing:antialiased}
+  html,body{margin:0;background:#000;color:var(--label);
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .board{padding:40px 44px 56px}
+  .board h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  .board .lead{color:var(--label2);font-size:13px;margin:0 0 34px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 30px}
+  .frameWrap{display:flex;flex-direction:column;gap:10px}
+  .cap{font-size:12px;color:var(--label3);letter-spacing:.3px}
+
+  .win{width:100%;height:392px;background:var(--bg2);border-radius:20px;
+       border:1px solid rgba(255,255,255,.06);overflow:hidden;display:flex;flex-direction:column;
+       box-shadow:0 26px 60px rgba(0,0,0,.65)}
+  .bar{height:40px;display:flex;align-items:center;gap:9px;padding:0 13px;
+       border-bottom:1px solid var(--sep);background:rgba(28,28,30,.94)}
+  .mark{width:21px;height:21px;border-radius:7px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
+       color:#1a1200;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .bar b{font-size:12px;letter-spacing:.4px}
+  .bar .ver{margin-left:auto;font-size:11px;color:var(--label3)}
+  .body{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+  .foot{margin-top:auto;padding:11px 18px 14px;display:flex;gap:9px;align-items:center}
+
+  h2{font-size:19px;margin:0;letter-spacing:.2px}
+  .sub{font-size:12px;color:var(--label2);margin:0;line-height:1.5}
+  .gh{display:flex;align-items:baseline;justify-content:space-between;font-size:11.5px;color:var(--label2)}
+  .gh span:last-child{color:var(--label3)}
+
+  .card{background:var(--bg3);border-radius:14px;overflow:hidden;flex:none}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:42px;flex:none}
+  .row+.row{border-top:1px solid var(--sep)}
+  .ico{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+       font-size:12px;font-weight:700;flex:none}
+  .t b{display:block;font-size:12.5px;font-weight:600}
+  .t span{display:block;font-size:11px;color:var(--label2);margin-top:2px;line-height:1.35}
+  .grow{flex:1;min-width:0}
+
+  .btn{height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+       font-size:12.5px;font-weight:600;flex:none}
+  .btn.primary{flex:1;background:var(--blue);color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.28)}
+  .btn.ghost{background:rgba(120,120,128,.22);color:var(--label);padding:0 14px;min-width:76px}
+  .btn.wide{flex:1}
+
+  .path{font-size:11px;color:var(--label2);font-family:ui-monospace,"SF Mono",Consolas,monospace;
+        background:var(--bg3);border-radius:9px;padding:9px 11px;border:1px solid rgba(255,255,255,.04)}
+  .bar-progress{height:8px;border-radius:4px;background:var(--bg4);overflow:hidden}
+  .bar-progress i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#0a84ff,#64d2ff)}
+  .log{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:10.5px;color:var(--label3);
+       display:flex;flex-direction:column;gap:5px}
+  .log b{color:var(--label2);font-weight:400}
+
+  /* 引导页指示点 */
+  .dots{display:flex;gap:6px;align-items:center;justify-content:center;padding:2px 0 0}
+  .dots i{width:6px;height:6px;border-radius:3px;background:rgba(235,235,245,.22)}
+  .dots i.on{background:var(--label);width:16px}
+  .hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px;text-align:center}
+  .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
+        color:#1a1200;font-weight:800;font-size:24px;display:flex;align-items:center;justify-content:center;
+        box-shadow:0 10px 26px rgba(255,159,10,.24)}
+  .ok{width:52px;height:52px;border-radius:26px;background:rgba(48,209,88,.16);color:var(--green);
+      font-size:24px;display:flex;align-items:center;justify-content:center}
+  .center{text-align:center}
+  .kv{display:flex;justify-content:space-between;font-size:12px;color:var(--label2);padding:8px 12px}
+  .kv+.kv{border-top:1px solid var(--sep)}
+  .kv b{color:var(--label);font-weight:600}
+  .badge{font-size:10.5px;padding:2px 7px;border-radius:6px;font-weight:600}
+  .good{background:rgba(48,209,88,.16);color:var(--green)}
+  .warn{background:rgba(255,159,10,.16);color:var(--orange)}
+  .err{background:rgba(255,69,58,.16);color:var(--red)}
+  .hint{font-size:11px;color:var(--label3);line-height:1.45}
+  .strike{color:var(--label3);text-decoration:line-through}
+</style>
+</head>
+<body>
+<div class="board">
+  <h1>SENTINEL MIN · 安装器设计稿 v2</h1>
+  <p class="lead">iOS 26 暗色 · 三页引导 → 安装 → 完成 · 卸载走「挽留」引导 · 组件不再让用户选（固定全装）</p>
+
+  <div class="grid">
+
+    <!-- ① 引导 1：品牌 -->
+    <div class="frameWrap">
+      <div class="cap">① 引导 1/3 —— 只讲一句话</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">v0.1.0</span></div>
+        <div class="body">
+          <div class="hero">
+            <div class="logo">S</div>
+            <h2 style="margin-top:4px">保镖，跟在你身边</h2>
+            <p class="sub">给 SPT 4.1.6 的小体积版本。<br/>三件事：队友、医疗、维修。</p>
+          </div>
+          <div class="hint" style="text-align:center;margin-top:auto">
+            不需要配置、不需要授权，装完就有。
+          </div>
+        </div>
+        <div class="foot" style="flex-direction:column;gap:10px">
+          <div class="dots"><i class="on"></i><i></i><i></i></div>
+          <div style="display:flex;gap:9px;width:100%">
+            <div class="btn primary">下一步</div>
+            <div class="btn ghost">跳过</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 引导 2：三个功能 -->
+    <div class="frameWrap">
+      <div class="cap">② 引导 2/3 —— 三张卡讲清装什么</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">v0.1.0</span></div>
+        <div class="body">
+          <h2>装进去的是这些</h2>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">队</div>
+              <div class="t grow"><b>保镖 AI</b><span>跟随、绕角、边跑边打、自己包扎手术</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">药</div>
+              <div class="t grow"><b>医疗发放</b><span>六样固定医疗，勾数量一发入包</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">修</div>
+              <div class="t grow"><b>维修强化</b><span>原版附魔 + 武器护甲耐久补满</span></div>
+            </div>
+          </div>
+          <div class="hint">面板在游戏里按 <b style="color:#fff">F7</b> 打开，位置和 F9 菜单同一处右上角。</div>
+        </div>
+        <div class="foot" style="flex-direction:column;gap:10px">
+          <div class="dots"><i></i><i class="on"></i><i></i></div>
+          <div style="display:flex;gap:9px;width:100%">
+            <div class="btn ghost">上一步</div>
+            <div class="btn primary">下一步</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 引导 3：就绪 -->
+    <div class="frameWrap">
+      <div class="cap">③ 引导 3/3 —— 检测 + 固定清单 + 一个按钮</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">准备就绪</span></div>
+        <div class="body">
+          <h2>可以装了</h2>
+          <p class="sub">固定两项，不用挑。</p>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">面</div>
+              <div class="t grow"><b>游戏面板</b><span>SENTINEL.Min.dll · 166 KB</span></div>
+              <span class="badge good">必装</span>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(191,90,242,.16);color:var(--purple)">服</div>
+              <div class="t grow"><b>服务端模组</b><span>SENTINEL.Min.Server.dll · 29 KB</span></div>
+              <span class="badge good">必装</span>
+            </div>
+          </div>
+          <div class="gh" style="margin-top:2px"><span>游戏目录</span><span>SPT 4.1.6 · 已就绪</span></div>
+          <div class="path" style="padding:8px 11px">E:\EFT</div>
+        </div>
+        <div class="foot" style="flex-direction:column;gap:10px">
+          <div class="dots"><i></i><i></i><i class="on"></i></div>
+          <div style="display:flex;gap:9px;width:100%">
+            <div class="btn ghost">换目录</div>
+            <div class="btn primary">立即安装</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 安装中 -->
+    <div class="frameWrap">
+      <div class="cap">④ 安装中 —— 进度 + 逐条日志</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">正在安装</span></div>
+        <div class="body">
+          <h2>正在写入 6 个文件</h2>
+          <div class="card" style="padding:11px 12px">
+            <div class="gh" style="margin-bottom:8px"><span>整体进度</span><span>62% · 还需约 3 秒</span></div>
+            <div class="bar-progress"><i style="width:62%"></i></div>
+          </div>
+          <div class="card" style="padding:11px 12px">
+            <div class="log">
+              <div><b>✓</b> 校验 BepInEx 5.4.23</div>
+              <div><b>✓</b> 复制 SENTINEL.Min.dll（166 KB）</div>
+              <div><b>✓</b> 复制服务端模组（29 KB）</div>
+              <div><b>·</b> 写入 package.json …</div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn ghost wide">取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤ 完成 -->
+    <div class="frameWrap">
+      <div class="cap">⑤ 完成 —— 给下一步动作</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">v0.1.0</span></div>
+        <div class="body">
+          <div class="hero" style="padding-top:2px">
+            <div class="ok">✓</div>
+            <h2 style="margin-top:2px">安装完成</h2>
+            <p class="sub">进图后按 <b style="color:#fff">F7</b> 打开面板。</p>
+          </div>
+          <div class="card">
+            <div class="kv"><span>客户端</span><b>SENTINEL.Min.dll · 166 KB</b></div>
+            <div class="kv"><span>服务端</span><b>SENTINEL.Min.Server.dll · 29 KB</b></div>
+            <div class="kv"><span>安装位置</span><b>E:\EFT</b></div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn primary">打开游戏目录</div>
+          <div class="btn ghost">完成</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑥ 卸载挽留 -->
+    <div class="frameWrap">
+      <div class="cap">⑥ 卸载挽留 —— 先说会丢什么，再给退路</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">卸载</span></div>
+        <div class="body">
+          <h2>真要拆掉吗</h2>
+          <p class="sub">卸载会立刻失去下面这些，没有后悔药。</p>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
+              <div class="t grow"><b>3 名保镖与他们的 AI</b><span>进图没人跟、没人替你挡枪</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
+              <div class="t grow"><b>医疗一键发放入包</b><span>得自己一件件买、一件件塞</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">留</div>
+              <div class="t grow"><b>你的开关设置会保留</b><span>BepInEx\config\SENTINEL-Min.json</span></div>
+            </div>
+          </div>
+          <div class="hint">以后想装回来，随时重跑安装器，30 秒的事。</div>
+        </div>
+        <div class="foot">
+          <div class="btn primary">继续用着</div>
+          <div class="btn ghost" style="color:#ff8280">仍要卸载</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

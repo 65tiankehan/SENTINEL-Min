@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>SENTINEL MIN</title>
+<style>
+  :root{
+    --bg:#000; --bg2:#1c1c1e; --bg3:#2c2c2e; --bg4:#3a3a3c;
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.65);
+    --blue:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a;
+    --indigo:#5e5ce6; --cyan:#64d2ff; --purple:#bf5af2;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased;user-select:none}
+  html,body{margin:0;height:100%;background:transparent;
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--label)}
+  #app{height:100%;padding:10px;display:flex}
+  .win{flex:1;background:var(--bg2);border-radius:18px;border:1px solid rgba(255,255,255,.07);
+    display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  .bar{height:42px;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--sep);
+    background:rgba(28,28,30,.94)}
+  .mark{width:21px;height:21px;border-radius:7px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
+    color:#1a1200;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .bar b{font-size:12.5px;letter-spacing:.4px}
+  .bar .ver{margin-left:auto;font-size:11px;color:var(--label3)}
+  .bar .x{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    color:var(--label3);font-size:14px;cursor:pointer;margin-left:8px}
+  .bar .x:hover{background:rgba(120,120,128,.22);color:#fff}
+  .body{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden;min-height:0}
+  .foot{padding:11px 18px 14px;display:flex;flex-direction:column;gap:10px}
+  .rowActions{display:flex;gap:9px}
+  h2{font-size:19px;margin:0}
+  .sub{font-size:12px;color:var(--label2);margin:0;line-height:1.5}
+  .hint{font-size:11px;color:var(--label3);line-height:1.45}
+  .hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:6px 0}
+  .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
+    color:#1a1200;font-weight:800;font-size:24px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 26px rgba(255,159,10,.24)}
+  .ok{width:52px;height:52px;border-radius:26px;background:rgba(48,209,88,.16);color:var(--green);
+    font-size:24px;display:flex;align-items:center;justify-content:center}
+  .card{background:var(--bg3);border-radius:14px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:42px}
+  .row+.row{border-top:1px solid var(--sep)}
+  .ico{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;flex:none}
+  .t{flex:1;min-width:0}
+  .t b{display:block;font-size:12.5px;font-weight:600}
+  .t span{display:block;font-size:11px;color:var(--label2);margin-top:2px;line-height:1.35;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gh{display:flex;align-items:baseline;justify-content:space-between;font-size:11.5px;color:var(--label2)}
+  .gh span:last-child{color:var(--label3)}
+  .path{font-size:11px;color:var(--label2);font-family:ui-monospace,"SF Mono",Consolas,monospace;
+    background:var(--bg3);border-radius:9px;padding:8px 11px;border:1px solid rgba(255,255,255,.04);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn{height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;font-weight:600;cursor:pointer;flex:1;transition:filter .12s}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--blue);color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.26)}
+  .btn.ghost{background:rgba(120,120,128,.22);color:var(--label);flex:none;padding:0 14px;min-width:76px}
+  .btn.danger{background:var(--red);color:#fff;box-shadow:0 6px 18px rgba(255,69,58,.24)}
+  .btn.ghostRed{background:transparent;color:#ff8280;border:1px solid rgba(255,69,58,.4);flex:none;padding:0 12px}
+  .btn[disabled]{opacity:.45;pointer-events:none}
+  .dots{display:flex;gap:6px;align-items:center;justify-content:center}
+  .dots i{width:6px;height:6px;border-radius:3px;background:rgba(235,235,245,.22);transition:all .2s}
+  .dots i.on{background:var(--label);width:16px}
+  .prog{height:8px;border-radius:4px;background:var(--bg4);overflow:hidden}
+  .prog i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#0a84ff,#64d2ff);
+    width:0;transition:width .25s ease}
+  .log{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:10.5px;color:var(--label3);
+    display:flex;flex-direction:column;gap:5px;max-height:112px;overflow:hidden}
+  .log b{color:var(--label2);font-weight:400}
+  .kv{display:flex;justify-content:space-between;font-size:12px;color:var(--label2);padding:8px 12px}
+  .kv+.kv{border-top:1px solid var(--sep)}
+  .kv b{color:var(--label);font-weight:600}
+  .badge{font-size:10.5px;padding:2px 7px;border-radius:6px;font-weight:600;flex:none}
+  .good{background:rgba(48,209,88,.16);color:var(--green)}
+  .warn{background:rgba(255,159,10,.16);color:var(--orange)}
+  .err{background:rgba(255,69,58,.16);color:var(--red)}
+  .view{display:none;flex:1;flex-direction:column;min-height:0}
+  .view.on{display:flex}
+  .center{text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="win">
+    <div class="bar" data-tauri-drag-region>
+      <div class="mark">S</div><b>SENTINEL MIN</b>
+      <span class="ver" id="verText">v0.1.0</span>
+      <div class="x" id="btnClose">✕</div>
+    </div>
+
+    <!-- ① 引导 1 -->
+    <div class="view on" id="viewIntro1">
+      <div class="body">
+        <div class="hero">
+          <div class="logo">S</div>
+          <h2>保镖，跟在你身边</h2>
+          <p class="sub">给 SPT 4.1.6 的小体积版本。<br/>三件事：队友、医疗、维修。</p>
+        </div>
+        <div class="hint center" style="margin-top:auto">不需要配置、不需要授权，装完就有。</div>
+      </div>
+      <div class="foot">
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="rowActions">
+          <div class="btn primary" id="toIntro2">下一步</div>
+          <div class="btn ghost" id="skipIntro">跳过</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 引导 2 -->
+    <div class="view" id="viewIntro2">
+      <div class="body">
+        <h2>装进去的是这些</h2>
+        <div class="card">
+          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">队</div>
+            <div class="t"><b>保镖 AI</b><span>跟随、绕角、边跑边打、自己包扎手术</span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">药</div>
+            <div class="t"><b>医疗发放</b><span>六样固定医疗，勾数量一发入包</span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">修</div>
+            <div class="t"><b>维修强化</b><span>原版附魔 + 武器护甲耐久补满</span></div></div>
+        </div>
+        <div class="hint">面板在游戏里按 <b style="color:#fff">F7</b> 打开，位置和 F9 菜单同一处右上角。</div>
+      </div>
+      <div class="foot">
+        <div class="dots"><i></i><i class="on"></i><i></i></div>
+        <div class="rowActions">
+          <div class="btn ghost" id="backIntro1">上一步</div>
+          <div class="btn primary" id="toReady">下一步</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 就绪 -->
+    <div class="view" id="viewReady">
+      <div class="body">
+        <h2 id="readyTitle">可以装了</h2>
+        <p class="sub" id="readySub">正在检测游戏目录…</p>
+        <div class="card">
+          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">面</div>
+            <div class="t"><b>游戏面板</b><span>SENTINEL.Min.dll</span></div>
+            <span class="badge good">必装</span></div>
+          <div class="row"><div class="ico" style="background:rgba(191,90,242,.16);color:var(--purple)">服</div>
+            <div class="t"><b>服务端模组</b><span>SENTINEL.Min.Server.dll</span></div>
+            <span class="badge good">必装</span></div>
+        </div>
+        <div class="gh"><span>游戏目录</span><span id="readyState">检测中</span></div>
+        <div class="path" id="readyPath">—</div>
+      </div>
+      <div class="foot">
+        <div class="dots"><i></i><i></i><i class="on"></i></div>
+        <div class="rowActions">
+          <div class="btn ghost" id="pickPath">换目录</div>
+          <div class="btn primary" id="doInstall">立即安装</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 安装中 -->
+    <div class="view" id="viewInstalling">
+      <div class="body">
+        <h2 id="instTitle">正在写入文件</h2>
+        <div class="card" style="padding:11px 12px">
+          <div class="gh" style="margin-bottom:8px"><span>整体进度</span><span id="instPct">0%</span></div>
+          <div class="prog"><i id="instBar"></i></div>
+        </div>
+        <div class="card" style="padding:11px 12px"><div class="log" id="instLog"></div></div>
+      </div>
+      <div class="foot"><div class="rowActions"><div class="btn ghost" id="cancelInstall">取消</div></div></div>
+    </div>
+
+    <!-- ⑤ 完成 -->
+    <div class="view" id="viewDone">
+      <div class="body">
+        <div class="hero" style="padding-top:2px">
+          <div class="ok">✓</div>
+          <h2>安装完成</h2>
+          <p class="sub">进图后按 <b style="color:#fff">F7</b> 打开面板。</p>
+        </div>
+        <div class="card">
+          <div class="kv"><span>客户端</span><b id="doneClient">—</b></div>
+          <div class="kv"><span>服务端</span><b id="doneServer">—</b></div>
+          <div class="kv"><span>安装位置</span><b id="doneRoot">—</b></div>
+        </div>
+      </div>
+      <div class="foot"><div class="rowActions">
+        <div class="btn primary" id="openFolder">打开游戏目录</div>
+        <div class="btn ghost" id="finish">完成</div>
+      </div></div>
+    </div>
+
+    <!-- ⑥ 卸载挽留 -->
+    <div class="view" id="viewUninstall">
+      <div class="body">
+        <h2>真要拆掉吗</h2>
+        <p class="sub">卸载会立刻失去下面这些，没有后悔药。</p>
+        <div class="card">
+          <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
+            <div class="t"><b>3 名保镖与他们的 AI</b><span>进图没人跟、没人替你挡枪</span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
+            <div class="t"><b>医疗一键发放入包</b><span>得自己一件件买、一件件塞</span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">留</div>
+            <div class="t"><b>你的开关设置会保留</b><span>BepInEx\config\SENTINEL-Min.json</span></div></div>
+        </div>
+        <div class="hint">以后想装回来，随时重跑安装器，30 秒的事。</div>
+      </div>
+      <div class="foot"><div class="rowActions">
+        <div class="btn primary" id="keepUsing">继续用着</div>
+        <div class="btn ghostRed" id="confirmUninstall">仍要卸载</div>
+      </div></div>
+    </div>
+
+    <!-- ⑦ 卸载完成 -->
+    <div class="view" id="viewUninstalled">
+      <div class="body">
+        <div class="hero" style="padding-top:2px">
+          <div class="ok" style="background:rgba(120,120,128,.2);color:var(--label2)">✓</div>
+          <h2>已卸载</h2>
+          <p class="sub" id="uninstSub">设置文件已保留，重装后会读回原来的开关。</p>
+        </div>
+        <div class="path" id="uninstDetail">—</div>
+      </div>
+      <div class="foot"><div class="rowActions"><div class="btn primary" id="closeAfterUninstall">关闭</div></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { invoke } = window.__TAURI__.core;
+const state = { root: "", detection: null };
+
+const views = ["viewIntro1","viewIntro2","viewReady","viewInstalling","viewDone","viewUninstall","viewUninstalled"];
+function show(id){
+  views.forEach(v => document.getElementById(v).classList.toggle("on", v === id));
+}
+function logLine(text, mark){
+  const box = document.getElementById("instLog");
+  const div = document.createElement("div");
+  div.innerHTML = "<b>" + (mark || "·") + "</b> " + text;
+  box.prepend(div);
+  while (box.children.length > 8) box.lastChild.remove();
+}
+function setProgress(pct){
+  document.getElementById("instBar").style.width = pct + "%";
+  document.getElementById("instPct").textContent = pct + "%";
+}
+
+async function detect(root){
+  const det = await invoke("detect_path", { root });
+  state.detection = det;
+  state.root = det.root || root;
+  document.getElementById("readyPath").textContent = state.root || "未选择";
+  const ok = det.has_game && det.has_bepinex && det.has_server_root;
+  document.getElementById("readyState").textContent = ok
+    ? (det.has_bigbrain ? "SPT 已就绪" : "缺 BigBrain")
+    : "目录不对";
+  document.getElementById("readyState").style.color = ok ? "var(--green)" : "var(--orange)";
+  document.getElementById("readyTitle").textContent = ok ? "可以装了" : "先确认游戏目录";
+  document.getElementById("readySub").textContent = det.message || "";
+  document.getElementById("doInstall").toggleAttribute("disabled", !det.has_bepinex);
+  return det;
+}
+
+async function guessRoot(){
+  // 常见安装位置优先，命中的话用户连「换目录」都不用点。
+  const candidates = ["E:\\EFT","D:\\EFT","C:\\EFT","E:\\SPT","D:\\SPT"];
+  for (const path of candidates){
+    try{
+      const det = await invoke("detect_path", { root: path });
+      if (det.has_game && det.has_bepinex) return path;
+    }catch(e){}
+  }
+  return "";
+}
+
+document.getElementById("btnClose").onclick = () => invoke("close_window");
+document.getElementById("toIntro2").onclick = () => show("viewIntro2");
+document.getElementById("backIntro1").onclick = () => show("viewIntro1");
+document.getElementById("skipIntro").onclick = () => show("viewReady");
+document.getElementById("toReady").onclick = async () => {
+  show("viewReady");
+  if (!state.root){
+    const path = await guessRoot();
+    await detect(path);
+  }
+};
+
+document.getElementById("pickPath").onclick = async () => {
+  const { open } = window.__TAURI__.dialog;
+  const picked = await open({ directory: true, multiple: false, title: "选择游戏根目录（含 EscapeFromTarkov.exe）" });
+  if (picked) await detect(picked);
+};
+
+document.getElementById("doInstall").onclick = async () => {
+  show("viewInstalling");
+  logLine("校验游戏目录", "✓");
+  setProgress(18);
+  logLine("读取内置载荷", "✓");
+  setProgress(38);
+  document.getElementById("instTitle").textContent = "正在写入文件";
+  try{
+    const report = await invoke("install", { root: state.root });
+    if (!report.ok){ throw new Error(report.message); }
+    let pct = 60;
+    for (const file of report.files){
+      logLine("写入 " + file, "✓");
+      pct = Math.min(96, pct + 8);
+      setProgress(pct);
+      await new Promise(r => setTimeout(r, 90));
+    }
+    setProgress(100);
+    logLine("完成，共 " + report.files.length + " 个文件", "✓");
+    document.getElementById("doneClient").textContent = "SENTINEL.Min.dll";
+    document.getElementById("doneServer").textContent = "SENTINEL.Min.Server.dll";
+    document.getElementById("doneRoot").textContent = state.root;
+    document.getElementById("openFolder").dataset.root = state.root;
+    setTimeout(() => show("viewDone"), 420);
+  }catch(error){
+    logLine("失败：" + (error.message || error), "✗");
+    document.getElementById("instTitle").textContent = "安装失败";
+    setProgress(0);
+  }
+};
+
+document.getElementById("cancelInstall").onclick = () => show("viewReady");
+document.getElementById("openFolder").onclick = (e) => invoke("open_path", { path: e.currentTarget.dataset.root || state.root });
+document.getElementById("finish").onclick = () => invoke("close_window");
+
+document.getElementById("keepUsing").onclick = () => invoke("close_window");
+document.getElementById("confirmUninstall").onclick = async () => {
+  const report = await invoke("uninstall", { root: state.root, keepConfig: true });
+  document.getElementById("uninstSub").textContent = report.message || "已卸载";
+  document.getElementById("uninstDetail").textContent = (report.files || []).join("　·　") || "没有需要删除的文件";
+  show("viewUninstalled");
+};
+document.getElementById("closeAfterUninstall").onclick = () => invoke("close_window");
+
+(async () => {
+  const info = await invoke("product_info");
+  document.getElementById("verText").textContent = "v" + info.version;
+  if (window.__START_UNINSTALL__){
+    const path = await guessRoot();
+    await detect(path);
+    show("viewUninstall");
+  }
+})();
+</script>
+</body>
+</html>
