@@ -205,7 +205,7 @@ namespace SentinelMin.UI
                         break;
                     case 1:
                         Pill(panel, rowY, MinTheme.Green, "队", "跟随编队", "V 字三槽位，掉队自动补位",
-                            TeamLabels, ref _settings.TeamSize);
+                            TeamLabels, ref _settings.TeamSize, 1, true);
                         break;
                     case 2:
                         Toggle(panel, rowY, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
@@ -249,12 +249,12 @@ namespace SentinelMin.UI
             {
                 switch (row)
                 {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0]); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1]); break;
-                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2]); break;
-                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
-                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
-                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
+                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0], 1); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1], 1); break;
+                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2], 1); break;
+                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3], 1); break;
+                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4], 1); break;
+                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5], 1); break;
                 }
             });
 
@@ -353,8 +353,13 @@ namespace SentinelMin.UI
             if (before != value) MinAudio.Play(MinSound.Toggle);
         }
 
+        /// <summary>
+        /// 分段选择行。labels 是“显示顺序”，selected 是“真实数值”：
+        /// reversed=true 时 index 0 对应最大值（我们的 3/2/1 编队就是这种排法）。
+        /// </summary>
         private static void Pill(Rect panel, float y, Color accent, string glyph,
-            string title, string hint, string[] labels, ref int selected)
+            string title, string hint, string[] labels, ref int selected,
+            int firstValue = 0, bool reversed = false)
         {
             float x = panel.x + 14f;
             float width = panel.width - 28f;
@@ -366,9 +371,18 @@ namespace SentinelMin.UI
 
             float pillsW = labels.Length * 38f;
             var rect = new Rect(x + width - pillsW - 12f, y + 16f, pillsW, 26f);
-            int previousSelected = selected;
-            selected = MinDraw.Pill(rect, labels, selected);
-            if (previousSelected != selected) MinAudio.Play(MinSound.Tap);
+
+            int index = selected - firstValue;
+            if (reversed) index = labels.Length - 1 - index;
+            index = Mathf.Clamp(index, 0, labels.Length - 1);
+
+            int picked = MinDraw.Pill(rect, labels, index);
+            if (picked != index)
+            {
+                int value = reversed ? labels.Length - 1 - picked : picked;
+                selected = firstValue + value;
+                MinAudio.Play(MinSound.Tap);
+            }
         }
 
         private void Flash(string text, bool bad = false)
@@ -395,6 +409,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 

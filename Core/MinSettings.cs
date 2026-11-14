@@ -20,7 +20,7 @@ namespace SentinelMin.Core
         public bool Sound = true;
 
         public bool SelfHeal = true;
-        public int TeamSize = 0;            // 0=3 人，1=2 人，2=1 人
+        public int TeamSize = 3;            // 真实人数 1..3（面板左侧 3 人、中间 2 人、右侧 1 人）
 
         // 玩家：医疗六样，每样 1~3 个
         public int[] MedCounts = { 2, 1, 2, 1, 2, 1 };
@@ -87,7 +87,7 @@ namespace SentinelMin.Core
         {
             if (MedCounts == null || MedCounts.Length != 6) MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
             for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 1, 3);
-            TeamSize = Mathf.Clamp(TeamSize, 0, 2);
+            if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
             Tab = Mathf.Clamp(Tab, 0, 2);
             return this;
@@ -105,5 +105,6 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 

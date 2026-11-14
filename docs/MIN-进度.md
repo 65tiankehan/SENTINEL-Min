@@ -39,3 +39,11 @@
 - 「解散」：`BodyguardAiRegistry.Release(owner)` 解除编入，保镖留在场上交回原生 AI（不做销毁，避免动 EFT 的 BotOwner 生命周期）。
 - 队伍行 meta 改成真实读数：`FollowerCount() / TeamSize 已就位`。
 - `BodyguardAiRegistry` 新增 `Order` 顺序表 + `Snapshot()` / `Release()`（`ConditionalWeakTable` 本身不能枚举）。
+
+### 修正：编队人数的档位映射（2026-11-14）
+
+现象：选 3 人报「生成 0 名保镖」，选 2 人报 1，选 1 人报 2。
+
+原因：`MinSettings.TeamSize` 存的是**档位索引**（0=3 人 / 1=2 人 / 2=1 人），而面板文案直接把它当人数用；`Pill` 又把索引和显示位置一一对应，所以整条链错位一格。
+
+修法：`TeamSize` 改成真实人数 1..3，`Pill` 增加 `firstValue` 与 `reversed` 两个参数（`reversed` 表示显示顺序是 3→2→1，索引 0 对应最大值）；医疗数量同样改为 1..3 的真实值。旧配置里 `TeamSize=0` 会在 `Normalize` 里回落成 3。
