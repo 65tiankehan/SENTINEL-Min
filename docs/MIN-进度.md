@@ -59,3 +59,23 @@
 - `Plugin.Update` 里每帧 `RepairEnhanceService.Tick(MinSettings.Current)`（内部 2 秒节流）。
 - csproj 补引用 `ItemComponent.Types`（`BuffComponent` / `RepairableComponent` 在 `ItemComponent.Types.dll` 里）。
 - `MinSettings` 增加 `Current` 静态引用（服务类要读档位）。
+
+## M3b 玩家页发医疗 + 面板透明度（2026-11-14）
+
+### 医疗发放
+
+`Core\MedGrantService.cs`：六样固定医疗，按 `MedCounts` 的 ×1/×2/×3 发到背包。
+
+- **模板不写死**：启动时在 `ItemFactory.ItemTemplates` 里按名字找（`ifak / grizzly / propital / adrenaline / splint / mule`，命中多个取名字最短的），找不到再回落到硬编码 tpl。日志会打 `[Min] med-resolve ifak=…(name)`，能直接看出解析对不对。
+- **先拉 bundle 再加物品**：`ObjectsFactory.LoadBundlesAndCreatePools(Raid, Local, keys, Immediate, null, DefaultCancellationToken)`，否则背包里是「无模型」物品（图标白块）。`GameWorld.ObjectsFactory` 是 protected 字段，走反射。
+- **落位**：遍历 `Inventory.Equipment.GetAllItems()` 里的 `CompoundItem.Grids`，`grid.FindLocationForItem(item)` 找空位，再 `((ItemController)controller).AddAndRaiseEvents(item, grid)`。
+- 同一模板重复取到同一个实例时用反射调 `ItemFactory.CreateItem(MongoID.Generate(), templateId, null)` 造独立副本。
+- 面板：`发放到背包` 回「已受理，正在加载资源：N 种医疗」，完成时日志打 `[Min] med-grant granted=6/6`。
+
+### 透明度
+
+| 元素 | 原 alpha | 现 alpha | 说明 |
+| --- | --- | --- | --- |
+| 面板底 `PanelBg` | 236 (92.5%) | **249 (97.6%)** | 几乎不透明 |
+| 卡片底 `CardBg` | 184 (72.2%) | **214 (83.9%)** | 行与行之间仍能看出层次 |
+| 全屏遮罩 | 0.34 | 0.34 | 未动，压暗背景但保留游戏画面 |

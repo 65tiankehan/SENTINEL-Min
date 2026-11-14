@@ -28,9 +28,9 @@ namespace SentinelMin.UI
         public const float SwitchHeight = 28f;
 
         // ── 背景 / 文字 ─────────────────────────────────────────
-        public static readonly Color PanelBg = new Color32(28, 28, 30, 236);
+        public static readonly Color PanelBg = new Color32(28, 28, 30, 249);
         public static readonly Color PanelBorder = new Color(1f, 1f, 1f, 0.10f);
-        public static readonly Color CardBg = new Color32(44, 44, 46, 184);
+        public static readonly Color CardBg = new Color32(44, 44, 46, 214);
         public static readonly Color CardBorder = new Color(1f, 1f, 1f, 0.06f);
         public static readonly Color Separator = new Color(84f / 255f, 84f / 255f, 88f / 255f, 0.65f);
 
@@ -65,3 +65,4 @@ namespace SentinelMin.UI
         }
     }
 }
+

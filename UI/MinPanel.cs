@@ -233,8 +233,9 @@ namespace SentinelMin.UI
             var primary = new Rect(x, y, width - 74f, MinTheme.ActionHeight);
             if (MinDraw.Primary(primary, "发放到背包", "只放勾选的，不覆盖已有物品"))
             {
-                Flash("M0 壳：发放逻辑在 M3 接入");
-                MinAudio.Play(MinSound.Primary);
+                bool ok = Core.MedGrantService.Grant(_settings, m => SentinelMinPlugin.Log.LogInfo(m), out string message);
+                Flash(message, !ok);
+                MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
             if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight), "全选"))
             {
@@ -411,6 +412,8 @@ namespace SentinelMin.UI
         }
     }
 }
+
+
 
 
 

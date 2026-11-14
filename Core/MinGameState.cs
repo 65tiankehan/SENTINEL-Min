@@ -24,6 +24,26 @@ namespace SentinelMin.Core
             }
         }
 
+        private static readonly System.Reflection.FieldInfo ObjectsFactoryField =
+            typeof(GameWorld).GetField("ObjectsFactory",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Public);
+
+        /// <summary>资源池管理器（物品/战利品 bundle 都从它加载）。字段是 protected，只能反射取。</summary>
+        public static EFT.ObjectsFactory PoolManager
+        {
+            get
+            {
+                try
+                {
+                    GameWorld world = GameWorld;
+                    return world == null ? null : ObjectsFactoryField?.GetValue(world) as EFT.ObjectsFactory;
+                }
+                catch { return null; }
+            }
+        }
+
         public static Player LocalPlayer
         {
             get
@@ -43,4 +63,6 @@ namespace SentinelMin.Core
         }
     }
 }
+
+
 
