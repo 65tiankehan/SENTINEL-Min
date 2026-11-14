@@ -120,3 +120,16 @@ MIN 的 `FindBotsController()` 只有一条路：`UnityEngine.Object.FindObjects
 | 4 | GameWorld 的属性 / 字段里按类型精确匹配 | `via=gameworld-prop/field` |
 
 `ResolveBotSpawner` 同样补齐：属性 → `GetSpawner()` 方法 → 按 `EFT.BotSpawner` 类型扫字段 → GameWorld 兜底，日志 `botspawner-resolve via=…`。
+
+### 发医疗改同步（2026-11-14 第二轮）
+
+日志里 `med-resolve` 之后**一条 `med-grant` 都没有**，说明协程根本没跑到「入包」那一步——`StartCoroutine` + 等 bundle 这条路不可靠。
+
+改成完全同步：
+
+1. `GrantNow(...)`：`BuildBatch` 造 → 逐件 `AddToInventory` → 立刻打 `[Min] med-grant granted=N`
+2. `PreloadResources(...)`：只把资源加载 fire-and-forget 出去（`JobYieldPriority.Low`），不 await；日志 `med-load-start keys=N`
+3. 入口补 `[Min] med-grant-attempt kinds=N counts=2/…`，一眼看出点的时候到底勾了几样
+4. 失败文案改成「背包空间不足，没能放入」，不再有「已受理」这种中间态
+
+副作用：物品图标可能晚一两秒出现（bundle 还没加载完），但物品已在背包里，可以正常使用。

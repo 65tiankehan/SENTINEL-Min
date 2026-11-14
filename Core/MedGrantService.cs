@@ -95,6 +95,7 @@ namespace SentinelMin.Core
                     return false;
                 }
 
+                _factoryInstance = factory;
                 ResolveTemplates(factory, log);
 
                 var wanted = new List<KeyValuePair<string, int>>();
@@ -119,17 +120,25 @@ namespace SentinelMin.Core
                     return false;
                 }
 
-                var plugin = SentinelMinPlugin.Instance;
-                if (plugin == null)
+                log?.Invoke("[Min] med-grant-attempt kinds=" + wanted.Count +
+                            " counts=" + string.Join("/", wanted.ConvertAll(p => p.Value).ToArray()));
+
+                // 不再走协程 + 等 bundle：那条路一旦 LoadBundlesAndCreatePools 不回调就永远停在
+                // 「已受理」。现在同步造 + 同步入包，资源加载改成 fire-and-forget，物品先进背包
+                // （图标可能晚一两秒出现，不影响使用）。
+                int granted = GrantNow(factory, player, wanted, log);
+                LastGranted = granted;
+
+                if (granted <= 0)
                 {
-                    message = "插件实例未就绪";
+                    message = "背包空间不足，没能放入";
                     return false;
                 }
 
-                string finishMessage = null;
-                plugin.StartCoroutine(GrantRoutine(factory, player, wanted, log, s => finishMessage = s));
-                LastMessage = finishMessage;
-                message = "已受理，正在加载资源：" + wanted.Count + " 种医疗";
+                PreloadResources(new List<string>(wanted.ConvertAll(p => p.Key)), log);
+
+                message = "已发放 " + granted + " 件到背包";
+                LastMessage = message;
                 return true;
             }
             catch (Exception ex)
@@ -200,15 +209,14 @@ namespace SentinelMin.Core
             }
         }
 
-        private static IEnumerator GrantRoutine(
+        /// <summary>同步造物品并直接入包（不再等 bundle，避免卡在「已受理」）。</summary>
+        private static int GrantNow(
             ItemFactory factory,
             Player player,
             List<KeyValuePair<string, int>> wanted,
-            Action<string> log,
-            Action<string> finish)
+            Action<string> log)
         {
-            var items = new List<Item>();
-            var resourceKeys = new List<ResourceKey>();
+            int granted = 0;
 
             foreach (var pair in wanted)
             {
@@ -221,69 +229,55 @@ namespace SentinelMin.Core
 
                 foreach (Item item in batch)
                 {
-                    items.Add(item);
-                    CollectResourceKeys(item, resourceKeys);
+                    if (AddToInventory(player, item, log)) granted++;
                 }
             }
 
-            if (items.Count == 0)
+            log?.Invoke("[Min] med-grant granted=" + granted);
+            return granted;
+        }
+
+        /// <summary>资源预载改成 fire-and-forget：不阻塞发放，图标晚一点出现即可。</summary>
+        private static ItemFactory _factoryInstance;
+
+        private static void PreloadResources(
+            List<string> requestedTemplateIds,
+            Action<string> log)
+        {
+            try
             {
-                finish?.Invoke("没有造出任何物品");
-                yield break;
+                ObjectsFactory poolManager = MinGameState.PoolManager;
+                if (poolManager == null) return;
+
+                var keys = new List<ResourceKey>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string templateId in requestedTemplateIds)
+                {
+                    if (string.IsNullOrEmpty(templateId)) continue;
+                    if (!seen.Add(templateId)) continue;
+
+                    Item probe = _factoryInstance?.CreateItem(MongoID.Generate(), templateId, null);
+                    if (probe == null) continue;
+                    CollectResourceKeys(probe, keys);
+                }
+
+                if (keys.Count == 0) return;
+
+                log?.Invoke("[Min] med-load-start keys=" + keys.Count);
+
+                poolManager.LoadBundlesAndCreatePools(
+                    ObjectsFactory.PoolsCategory.Raid,
+                    ObjectsFactory.AssemblyType.Local,
+                    keys.ToArray(),
+                    Diz.Jobs.JobYieldPriority.Low,
+                    null,
+                    ObjectsFactory.DefaultCancellationToken);
             }
-
-            ObjectsFactory poolManager = null;
-            try { poolManager = MinGameState.PoolManager; } catch { }
-
-            if (poolManager != null && resourceKeys.Count > 0)
+            catch (Exception ex)
             {
-                ResourceKey[] keys = BotBundleLoadPolicy.MergeUniqueResources(
-                    new[] { resourceKeys },
-                    resource => resource?.path);
-
-                Task loadTask = null;
-                try
-                {
-                    loadTask = poolManager.LoadBundlesAndCreatePools(
-                        ObjectsFactory.PoolsCategory.Raid,
-                        ObjectsFactory.AssemblyType.Local,
-                        keys,
-                        Diz.Jobs.JobYieldPriority.Immediate,
-                        null,
-                        ObjectsFactory.DefaultCancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    log?.Invoke("[Min] med-load-failed " + ex.Message);
-                }
-
-                log?.Invoke("[Min] med-load-start keys=" + keys.Length);
-
-                // 这里必须设上限：LoadBundlesAndCreatePools 在局内偶发永不完成（bundle 已在池里时
-                // 不会回调），死等就是「点了没反应」。8 秒没回来就先放物品，缺图标也好过没东西。
-                float deadline = Time.realtimeSinceStartup + 8f;
-                while (loadTask != null && !loadTask.IsCompleted && Time.realtimeSinceStartup < deadline)
-                {
-                    yield return null;
-                }
-
-                if (loadTask != null && !loadTask.IsCompleted)
-                {
-                    log?.Invoke("[Min] med-load-timeout keys=" + keys.Length);
-                }
+                log?.Invoke("[Min] med-load-failed " + ex.Message);
             }
-
-            int granted = 0;
-            foreach (Item item in items)
-            {
-                if (AddToInventory(player, item, log)) granted++;
-            }
-
-            LastGranted = granted;
-            string result = granted > 0 ? "已发放 " + granted + " 件到背包" : "背包空间不足";
-            LastMessage = result;
-            log?.Invoke("[Min] med-grant granted=" + granted + "/" + items.Count);
-            finish?.Invoke(result);
         }
 
         private static List<Item> BuildBatch(ItemFactory factory, string templateId, int count)
@@ -408,6 +402,9 @@ namespace SentinelMin.Core
         }
     }
 }
+
+
+
 
 
 
