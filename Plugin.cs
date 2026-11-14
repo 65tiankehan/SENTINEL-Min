@@ -21,19 +21,23 @@ namespace SentinelMin
         internal static SentinelMinPlugin Instance { get; private set; }
 
         private MinPanel _panel;
+        private BepInEx.Configuration.ConfigEntry<KeyCode> _toggleKey;
 
         private void Awake()
         {
             Instance = this;
             Log = Logger;
 
+            // 默认 F7：完整版 SENTINEL 的菜单是 F8，两个一起装时不要抢同一个键。
+            _toggleKey = Config.Bind("General", "ToggleKey", KeyCode.F7, "开关 MIN 面板的按键");
+
             _panel = new MinPanel();
-            Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；F8 开关面板");
+            Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；" + _toggleKey.Value + " 开关面板");
         }
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (Input.GetKeyDown(_toggleKey.Value))
             {
                 _panel.Visible = !_panel.Visible;
                 Log.LogInfo("[MIN] panel " + (_panel.Visible ? "shown" : "hidden"));
@@ -61,3 +65,4 @@ namespace SentinelMin
         }
     }
 }
+

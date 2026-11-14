@@ -85,7 +85,7 @@ namespace SentinelMin.UI
             float tabs = 50f;
             float actions = 68f;
             float groupTitle = 26f;
-            float rows = RowCount(tab) * MinTheme.RowHeight + 2f;
+            float rows = RowCount(tab) * MinTheme.RowHeight + 18f; // +2 卡片描边、+16 卡片下方留白
             float footer = 34f;
             return header + tabs + actions + groupTitle + rows + footer;
         }
@@ -348,10 +348,12 @@ namespace SentinelMin.UI
             float width = panel.width - 40f;
             MinDraw.Text(new Rect(x, y, width * 0.5f, 16f), "SPT " + Shared.BuildInfo.SptVersion, 10,
                 MinTheme.LabelTertiary);
-            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f), "F8 收起", 10,
+            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f), "F7 收起", 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleRight);
         }
     }
 }
+
+
 
 
