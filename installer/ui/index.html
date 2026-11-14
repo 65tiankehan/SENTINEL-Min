@@ -152,6 +152,7 @@
       <div class="foot">
         <div class="dots"><i></i><i></i><i class="on"></i></div>
         <div class="rowActions">
+          <div class="btn ghost" id="goUninstall" style="display:none">卸载</div>
           <div class="btn ghost" id="pickPath">换目录</div>
           <div class="btn primary" id="doInstall">立即安装</div>
         </div>
@@ -257,9 +258,20 @@ async function detect(root){
     ? (det.has_bigbrain ? "SPT 已就绪" : "缺 BigBrain")
     : "目录不对";
   document.getElementById("readyState").style.color = ok ? "var(--green)" : "var(--orange)";
-  document.getElementById("readyTitle").textContent = ok ? "可以装了" : "先确认游戏目录";
-  document.getElementById("readySub").textContent = det.message || "";
-  document.getElementById("doInstall").toggleAttribute("disabled", !det.has_bepinex);
+  const installBtn = document.getElementById("doInstall");
+  const uninstallBtn = document.getElementById("goUninstall");
+  if (det.installed && ok){
+    document.getElementById("readyTitle").textContent = "已经装好了";
+    document.getElementById("readySub").textContent = "点「重新安装」会覆盖成当前版本，开关设置不会动。";
+    installBtn.textContent = "重新安装";
+    uninstallBtn.style.display = "";
+  } else {
+    document.getElementById("readyTitle").textContent = ok ? "可以装了" : "先确认游戏目录";
+    document.getElementById("readySub").textContent = det.message || "";
+    installBtn.textContent = "立即安装";
+    uninstallBtn.style.display = "none";
+  }
+  installBtn.toggleAttribute("disabled", !det.has_bepinex);
   return det;
 }
 
@@ -278,13 +290,14 @@ async function guessRoot(){
 document.getElementById("btnClose").onclick = () => invoke("close_window");
 document.getElementById("toIntro2").onclick = () => show("viewIntro2");
 document.getElementById("backIntro1").onclick = () => show("viewIntro1");
-document.getElementById("skipIntro").onclick = () => show("viewReady");
+document.getElementById("skipIntro").onclick = async () => { show("viewReady"); try { await invoke("save_state", { introSeen: true, lastRoot: state.root }); } catch(e){} };
 document.getElementById("toReady").onclick = async () => {
   show("viewReady");
   if (!state.root){
     const path = await guessRoot();
     await detect(path);
   }
+  try { await invoke("save_state", { introSeen: true, lastRoot: state.root }); } catch(e){}
 };
 
 document.getElementById("pickPath").onclick = async () => {
@@ -316,6 +329,7 @@ document.getElementById("doInstall").onclick = async () => {
     document.getElementById("doneServer").textContent = "SENTINEL.Min.Server.dll";
     document.getElementById("doneRoot").textContent = state.root;
     document.getElementById("openFolder").dataset.root = state.root;
+    try { await invoke("save_state", { introSeen: true, lastRoot: state.root }); } catch(e){}
     setTimeout(() => show("viewDone"), 420);
   }catch(error){
     logLine("失败：" + (error.message || error), "✗");
@@ -328,11 +342,14 @@ document.getElementById("cancelInstall").onclick = () => show("viewReady");
 document.getElementById("openFolder").onclick = (e) => invoke("open_path", { path: e.currentTarget.dataset.root || state.root });
 document.getElementById("finish").onclick = () => invoke("close_window");
 
-document.getElementById("keepUsing").onclick = () => invoke("close_window");
+document.getElementById("goUninstall").onclick = () => show("viewUninstall");
+document.getElementById("keepUsing").onclick = () => { if (state.detection && state.detection.installed) { show("viewReady"); } else { invoke("close_window"); } };
 document.getElementById("confirmUninstall").onclick = async () => {
   const report = await invoke("uninstall", { root: state.root, keepConfig: true });
   document.getElementById("uninstSub").textContent = report.message || "已卸载";
   document.getElementById("uninstDetail").textContent = (report.files || []).join("　·　") || "没有需要删除的文件";
+  if (state.detection) state.detection.installed = false;
+  document.getElementById("goUninstall").style.display = "none";
   show("viewUninstalled");
 };
 document.getElementById("closeAfterUninstall").onclick = () => invoke("close_window");
@@ -340,10 +357,22 @@ document.getElementById("closeAfterUninstall").onclick = () => invoke("close_win
 (async () => {
   const info = await invoke("product_info");
   document.getElementById("verText").textContent = "v" + info.version;
+
+  let saved = { introSeen: false, lastRoot: "" };
+  try { saved = await invoke("load_state"); } catch(e){}
+
   if (window.__START_UNINSTALL__){
-    const path = await guessRoot();
+    const path = saved.lastRoot || await guessRoot();
     await detect(path);
     show("viewUninstall");
+    return;
+  }
+
+  // 装过一次的人不用再看三页引导，直接进「已经装好了」。
+  if (saved.introSeen){
+    const path = saved.lastRoot || await guessRoot();
+    await detect(path);
+    show("viewReady");
   }
 })();
 </script>

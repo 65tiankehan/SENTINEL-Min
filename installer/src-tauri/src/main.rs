@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 const PAYLOAD: &[u8] = include_bytes!("../payload/payload.zip");
@@ -29,6 +29,41 @@ pub struct Report {
     pub files: Vec<String>,
     pub bytes: u64,
     pub message: String,
+}
+
+/// 跨次启动要记住的两件事：引导看过没有、上次装到哪个目录。
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct AppState {
+    #[serde(default)]
+    pub intro_seen: bool,
+    #[serde(default)]
+    pub last_root: String,
+}
+
+fn state_file() -> PathBuf {
+    let base = std::env::var("LOCALAPPDATA")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir());
+    base.join("SENTINEL-MIN").join("state.json")
+}
+
+fn read_state() -> AppState {
+    match fs::read_to_string(state_file()) {
+        Ok(text) => serde_json::from_str::<AppState>(&text).unwrap_or_default(),
+        Err(_) => AppState::default(),
+    }
+}
+
+fn persist_state(state: &AppState) {
+    let path = state_file();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(state) {
+        let _ = fs::write(path, text);
+    }
 }
 
 fn normalize_root(input: &str) -> PathBuf {
@@ -128,6 +163,22 @@ fn detect_path(root: String) -> Detection {
 }
 
 #[tauri::command]
+fn load_state() -> AppState {
+    read_state()
+}
+
+#[tauri::command]
+fn save_state(intro_seen: bool, last_root: String) -> bool {
+    let mut state = read_state();
+    state.intro_seen = intro_seen;
+    if !last_root.trim().is_empty() {
+        state.last_root = last_root;
+    }
+    persist_state(&state);
+    true
+}
+
+#[tauri::command]
 fn install(root: String) -> Report {
     let base = normalize_root(&root);
     if !base.join("BepInEx").is_dir() {
@@ -141,6 +192,10 @@ fn install(root: String) -> Report {
     match extract_to(&base) {
         Ok((files, bytes)) => {
             write_uninstall_entry(&base);
+            let mut state = read_state();
+            state.intro_seen = true;
+            state.last_root = base.to_string_lossy().to_string();
+            persist_state(&state);
             Report {
                 ok: true,
                 files,
@@ -260,6 +315,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             detect_path,
+            load_state,
+            save_state,
             install,
             uninstall,
             open_path,
