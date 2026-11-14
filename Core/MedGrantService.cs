@@ -33,25 +33,29 @@ namespace SentinelMin.Core
             "MULE 注射器（负重）",
         };
 
-        /// <summary>按名字在模板表里找，避免写死 tpl（不同版本 tpl 会变，名字不会）。</summary>
-        private static readonly string[] NameKeys =
+        /// <summary>
+        /// 每样医疗的候选关键字（按顺序试）。MULE 的展示名是「M.U.L.E.」，搜 mule 搜不到，
+        /// 所以补了内部名 3-(b-tg)。
+        /// </summary>
+        private static readonly string[][] AliasKeys =
         {
-            "ifak",
-            "grizzly",
-            "propital",
-            "adrenaline",
-            "splint",
-            "mule",
+            new[] { "ifak" },
+            new[] { "grizzly" },
+            new[] { "propital" },
+            new[] { "adrenaline" },
+            new[] { "splint" },
+            new[] { "m.u.l.e", "mule", "b-tg" },
         };
 
+        /// <summary>名字搜不到时的兜底 tpl（取自 SPT_Data/database/templates/items.json 的 _id）。</summary>
         private static readonly string[] FallbackTpl =
         {
-            "590c678286f77426c9660122", // IFAK
-            "590c657e86f77412b013051d", // Grizzly
-            "5e84824ed6c9c6007c0d1e1f", // Propital
-            "5e2aedd986f7746d404f3aa4", // Adrenaline
-            "5af0454c86f7746bf20992e8", // Aluminium splint
-            "5ed515f6915ec335206e4152", // MULE
+            "590c678286f77426c9660122", // item_meds_medkit_ifak
+            "590c657e86f77412b013051d", // AMK_Grizzly
+            "5c0e530286f7747fa1419862", // Propital
+            "5c10c8fd86f7743d7d706df3", // Adrenaline
+            "5af0454c86f7746bf20992e8", // item_meds_alusplint
+            "5ed515c8d380ab312177c0fa", // 3-(b-TG) = MULE
         };
 
         private static readonly string[] _resolved = new string[6];
@@ -107,7 +111,7 @@ namespace SentinelMin.Core
                     string templateId = _resolved[i];
                     if (string.IsNullOrEmpty(templateId))
                     {
-                        log?.Invoke("[Min] med-missing " + NameKeys[i]);
+                        log?.Invoke("[Min] med-missing " + Labels[i]);
                         continue;
                     }
 
@@ -116,7 +120,7 @@ namespace SentinelMin.Core
 
                 if (wanted.Count == 0)
                 {
-                    message = "没有勾选任何医疗物品";
+                    message = "没有可发放的医疗（勾选为 0 或模板缺失）";
                     return false;
                 }
 
@@ -159,11 +163,26 @@ namespace SentinelMin.Core
                 for (int i = 0; i < 6; i++)
                 {
                     if (!string.IsNullOrEmpty(_resolved[i])) continue;
-                    string key = NameKeys[i];
-                    string found = FindByName(factory, key);
-                    _resolved[i] = string.IsNullOrEmpty(found) ? FallbackTpl[i] : found;
-                    log?.Invoke("[Min] med-resolve " + key + "=" + _resolved[i] +
-                                (string.IsNullOrEmpty(found) ? "(fallback)" : "(name)"));
+
+                    string found = FindByName(factory, AliasKeys[i]);
+                    string source = "name";
+                    if (string.IsNullOrEmpty(found))
+                    {
+                        found = FallbackTpl[i];
+                        source = "fallback";
+                    }
+
+                    // 兜底 id 也必须真在模板表里，否则造物品会抛
+                    // 「Cannot find template with id …」把整次发放带崩。
+                    if (!TemplateExists(factory, found))
+                    {
+                        log?.Invoke("[Min] med-resolve " + Labels[i] + "=MISSING tpl=" + found);
+                        _resolved[i] = null;
+                        continue;
+                    }
+
+                    _resolved[i] = found;
+                    log?.Invoke("[Min] med-resolve " + Labels[i] + "=" + found + "(" + source + ")");
                 }
             }
             catch (Exception ex)
@@ -172,7 +191,20 @@ namespace SentinelMin.Core
             }
         }
 
-        private static string FindByName(ItemFactory factory, string key)
+        private static bool TemplateExists(ItemFactory factory, string templateId)
+        {
+            try
+            {
+                if (factory?.ItemTemplates == null || string.IsNullOrEmpty(templateId)) return false;
+                return factory.ItemTemplates.ContainsKey(new MongoID(templateId));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string FindByName(ItemFactory factory, string[] keys)
         {
             try
             {
@@ -187,16 +219,21 @@ namespace SentinelMin.Core
                     ItemTemplate template = entry.Value;
                     if (template == null) continue;
 
-                    string name = template.Name;
-                    if (string.IsNullOrEmpty(name)) continue;
+                    string name = template.Name ?? string.Empty;
+                    string shortName = template.ShortName ?? string.Empty;
+                    string haystack = (name + "|" + shortName).ToLowerInvariant();
 
-                    string lower = name.ToLowerInvariant();
-                    if (!lower.Contains(key)) continue;
+                    bool hit = false;
+                    for (int k = 0; k < keys.Length && !hit; k++)
+                    {
+                        if (haystack.Contains(keys[k])) hit = true;
+                    }
+                    if (!hit) continue;
 
                     // 名字里含关键字可能命中多个（splint / splint_alu…），取名字最短的那个。
-                    if (lower.Length < bestLength)
+                    if (name.Length < bestLength)
                     {
-                        bestLength = lower.Length;
+                        bestLength = name.Length;
                         best = template._id.ToString();
                     }
                 }
@@ -220,8 +257,19 @@ namespace SentinelMin.Core
 
             foreach (var pair in wanted)
             {
-                List<Item> batch = BuildBatch(factory, pair.Key, pair.Value);
-                if (batch.Count == 0)
+                List<Item> batch;
+                try
+                {
+                    batch = BuildBatch(factory, pair.Key, pair.Value);
+                }
+                catch (Exception ex)
+                {
+                    // 模板 id 失效只跳过这一样，其余照发
+                    log?.Invoke("[Min] med-create-failed " + pair.Key + " " + ex.Message);
+                    continue;
+                }
+
+                if (batch == null || batch.Count == 0)
                 {
                     log?.Invoke("[Min] med-create-failed " + pair.Key);
                     continue;
@@ -402,6 +450,7 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 
 

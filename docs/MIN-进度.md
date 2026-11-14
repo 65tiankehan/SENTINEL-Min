@@ -133,3 +133,31 @@ MIN 的 `FindBotsController()` 只有一条路：`UnityEngine.Object.FindObjects
 4. 失败文案改成「背包空间不足，没能放入」，不再有「已受理」这种中间态
 
 副作用：物品图标可能晚一两秒出现（bundle 还没加载完），但物品已在背包里，可以正常使用。
+
+### 医疗四样模板 id 是错的（2026-11-14 第三轮）
+
+日志抓到了真异常：
+
+```
+[Min] med-grant-attempt kinds=2 counts=1/2
+[Min] med-exception System.Exception: Cannot find template with id "5e84824ed6c9c6007c0d1e1f" for item "6af847f3…"
+```
+
+`5e84824ed6c9c6007c0d1e1f` 是我硬编码的 Propital 兜底 id，**这个版本里根本不存在**。造物品时抛异常 → 整次发放被外层 catch 吞成「发放失败」，看起来就是「点了没反应」；而有几次恰好只勾了别的药就成功，于是表现为「点一下 ×1 才管用」。
+
+用 `SPT_Data/database/templates/items.json` 逐个核对真 id：
+
+| 物品 | 内部名 | 正确 tpl |
+| --- | --- | --- |
+| IFAK | item_meds_medkit_ifak | `590c678286f77426c9660122` ✓（原本就对） |
+| Grizzly | AMK_Grizzly | `590c657e86f77412b013051d` ✓ |
+| Propital | Propital | `5c0e530286f7747fa1419862` ← 原 `5e8482…` 错 |
+| 肾上腺素 | Adrenaline | `5c10c8fd86f7743d7d706df3` ← 原 `5e2aed…` 错 |
+| 夹板 | item_meds_alusplint | `5af0454c86f7746bf20992e8` ✓ |
+| MULE | 3-(b-TG) | `5ed515c8d380ab312177c0fa` ← 原 `5ed515f6…` 错 |
+
+同时加了三层防护：
+
+1. `AliasKeys` 多关键字匹配（`Name` + `ShortName` 一起搜），MULE 补 `m.u.l.e` / `b-tg`
+2. `TemplateExists()` 校验兜底 id 真在 `ItemFactory.ItemTemplates` 里，不在就记 `med-resolve …=MISSING` 并跳过，而不是造物品时炸
+3. `GrantNow` 逐样 try/catch：单样失败只跳过它，其余照发
