@@ -244,7 +244,7 @@ namespace SentinelMin.UI
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, "医疗物品", "勾选数量后点上方「发放」");
+            GroupTitle(panel, ref y, "医疗物品", PageMeta("勾选数量后点上方「发放」"));
 
             y = Card(panel, y, 6, (row, rowY) =>
             {
@@ -282,7 +282,7 @@ namespace SentinelMin.UI
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, "装备强化", _settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭");
+            GroupTitle(panel, ref y, "装备强化", PageMeta(_settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭"));
 
             y = Card(panel, y, 6, (row, rowY) =>
             {
@@ -398,6 +398,16 @@ namespace SentinelMin.UI
             _statusFlash = Time.realtimeSinceStartup;
         }
 
+        /// <summary>分组标题右侧文字：动作结果优先，过期回落静态说明（玩家页/维修页没有别的地方显示反馈）。</summary>
+        private string PageMeta(string fallback)
+        {
+            if (!string.IsNullOrEmpty(_statusText) && Time.realtimeSinceStartup - _statusFlash < 3.5f)
+            {
+                return _statusText;
+            }
+            return fallback;
+        }
+
         private string StatusText()
         {
             if (string.IsNullOrEmpty(_statusText)) return Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
@@ -415,6 +425,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 

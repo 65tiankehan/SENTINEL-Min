@@ -85,7 +85,7 @@ namespace SentinelMin.Core
 
                 if (player == null)
                 {
-                    message = "还没进图";
+                    message = "还没进战局：医疗发放只在局内可用";
                     return false;
                 }
 
@@ -398,4 +398,5 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
