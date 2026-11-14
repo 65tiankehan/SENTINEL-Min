@@ -1,0 +1,34 @@
+
+## M1.5 面板音效（2026-11-14）
+
+### 为什么第一版一声音都没有
+
+第一版把 6 个 `AudioClip` 直接建好挂在常驻 `AudioSource` 上，问题有三层：
+
+1. **AudioClip 活不过场景**：`AudioClip.Create` 出来的 clip 属于 Unity 资源系统，进出图 / `Resources.UnloadUnusedAssets` 之后 `samples` 归 0，常驻音源手里拿的是空壳。
+2. **常驻音源的 GameObject 是 `HideFlags.HideAndDontSave`**：不进场景层级，某些状态下不参与音频更新。
+3. **没关 `ignoreListenerVolume` / `ignoreListenerPause`**：战局里 AudioListener 的音量或暂停会把这个音整个吞掉。
+
+### 现在的链路（照抄完整版跑了几十局的那套）
+
+- 只缓存 **PCM（`float[]`）**，不缓存 clip。
+- 每次播放：`AudioClip.Create` → `SetData` → **临时 GameObject**（位置贴 `Camera.main`）→ `AddComponent<AudioSource>` → 设
+  `playOnAwake=false / loop=false / spatialBlend=0 / dopplerLevel=0 / bypassEffects / bypassListenerEffects / bypassReverbZones / ignoreListenerPause / ignoreListenerVolume / priority=0` → `PlayOneShot(clip, 1f)` → `Destroy(host, clip.length+0.4f)`、`Destroy(clip, clip.length+0.6f)`。
+- 首次播放会在 BepInEx 日志打一行诊断：
+
+```
+[MinAudio] 首次播放 clip=min-Primary samples=3748 listeners=1 listenerVolume=1.00 outSampleRate=48000 isPlaying=True
+```
+
+### 音色表
+
+| 音 | 频率 | 时长 | 用途 |
+| --- | --- | --- | --- |
+| Tap | 2450 Hz | 42 ms | 分段、药量、普通点击 |
+| Toggle | 1780 Hz | 50 ms | 开关 |
+| Tab | 1240 Hz | 62 ms | 页签切换 |
+| Primary | 980 Hz | 85 ms | 生成 / 发放 / 立即应用 |
+| Close | 720 Hz | 90 ms | 收起面板 |
+| Error | 260 Hz | 130 ms | 操作失败提示 |
+
+合成公式：主音正弦 + 0.32 倍二次谐波，软起音后指数衰减（无滑音、无噪声）。

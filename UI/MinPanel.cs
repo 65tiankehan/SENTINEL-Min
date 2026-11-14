@@ -33,7 +33,6 @@ namespace SentinelMin.UI
             if (!Visible) return;
             MinDraw.Init();
             if (!MinDraw.Ready) return;
-            MinAudio.Init();
             MinAudio.Configure(_settings.Sound, 0.55f);
 
             float scale = Mathf.Clamp(Screen.height / 1080f, 0.85f, 1.75f);
@@ -394,6 +393,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 

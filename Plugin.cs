@@ -34,6 +34,7 @@ namespace SentinelMin
             var settings = Core.MinSettings.Load();
             _panel = new MinPanel(settings);
             Core.BodyguardSpawnService.SetLogger(message => Logger.LogInfo(message));
+            UI.MinAudio.Initialize(message => Logger.LogInfo(message));
             Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；" + _toggleKey.Value + " 开关面板");
         }
 
@@ -96,6 +97,7 @@ namespace SentinelMin
         }
     }
 }
+
 
 
 

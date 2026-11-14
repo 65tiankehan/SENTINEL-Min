@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SentinelMin.UI
@@ -14,90 +16,123 @@ namespace SentinelMin.UI
     }
 
     /// <summary>
-    /// iOS 26 口径的界面音：极短、软起音、快速衰减、无音高滑动、音量低。
-    /// 和完整版 F9 那套「开关键盘打击感」是两种风格，这里刻意做得更轻。
+    /// 面板音效。播放链路照抄完整版那套（跑了几十局验证过的）：
+    ///
+    /// 1. 只缓存 <b>PCM（float[]）</b>，不缓存 AudioClip —— AudioClip 属于 Unity 资源系统，
+    ///    进出图 / Resources.UnloadUnusedAssets 会把它连数据一起释放（samples 归 0）。
+    /// 2. 每次播放现造一个 clip，挂在<b>临时 GameObject</b> 上、位置贴相机，
+    ///    播完连 clip 一起 Destroy。
+    /// 3. AudioSource 全套开关：ignoreListenerPause / ignoreListenerVolume / bypass*，
+    ///    否则战局里 AudioListener 的音量或暂停会把这个音吞掉。
     /// </summary>
     public static class MinAudio
     {
         private const int SampleRate = 44100;
+        private const float DefaultVolume = 0.55f;
 
-        private static AudioSource _source;
-        private static AudioClip _tap;
-        private static AudioClip _toggle;
-        private static AudioClip _tab;
-        private static AudioClip _primary;
-        private static AudioClip _close;
-        private static AudioClip _error;
-        private static bool _ready;
+        private static readonly Dictionary<MinSound, float[]> Pcm =
+            new Dictionary<MinSound, float[]>();
+
+        private static Action<string> _log;
+        private static bool _initialized;
         private static bool _enabled = true;
-        private static float _volume = 0.55f;
+        private static float _volume = DefaultVolume;
+        private static bool _loggedFirstPlay;
+
+        public static void Initialize(Action<string> log)
+        {
+            _log = log;
+            if (_initialized) return;
+            try
+            {
+                // 频率 / 时长 / 起音 / 衰减指数 / 增益 —— 这五个参数就是全部“音色”。
+                Pcm[MinSound.Tap] = MakeTone(2450f, 0.042f, 0.0015f, 26f, 0.42f);
+                Pcm[MinSound.Toggle] = MakeTone(1780f, 0.050f, 0.0020f, 20f, 0.46f);
+                Pcm[MinSound.Tab] = MakeTone(1240f, 0.062f, 0.0025f, 16f, 0.34f);
+                Pcm[MinSound.Primary] = MakeTone(980f, 0.085f, 0.0030f, 13f, 0.40f);
+                Pcm[MinSound.Close] = MakeTone(720f, 0.090f, 0.0030f, 12f, 0.36f);
+                Pcm[MinSound.Error] = MakeTone(260f, 0.130f, 0.0040f, 9f, 0.30f);
+                _initialized = true;
+                Log("[MinAudio] 合成完成 " + Pcm.Count + " 个音");
+            }
+            catch (Exception ex)
+            {
+                _initialized = false;
+                Log("[MinAudio] 合成失败: " + ex.Message);
+            }
+        }
 
         public static void Configure(bool enabled, float volume)
         {
             _enabled = enabled;
-            _volume = Mathf.Clamp01(volume);
-            if (_source != null) _source.volume = _volume;
-        }
-
-        public static void Init()
-        {
-            if (_ready) return;
-            try
-            {
-                var host = new GameObject("SENTINEL-MIN-Audio");
-                Object.DontDestroyOnLoad(host);
-                host.hideFlags = HideFlags.HideAndDontSave;
-
-                _source = host.AddComponent<AudioSource>();
-                _source.playOnAwake = false;
-                _source.spatialBlend = 0f;
-                _source.volume = _volume;
-                _source.bypassEffects = true;
-                _source.bypassListenerEffects = true;
-                _source.bypassReverbZones = true;
-                _source.ignoreListenerPause = true;
-
-                // 频率 / 时长 / 起音 / 衰减指数 / 增益，这五个参数就是全部“音色”。
-                _tap = MakeTone("min-tap", 2450f, 0.042f, 0.0015f, 26f, 0.42f);
-                _toggle = MakeTone("min-toggle", 1780f, 0.050f, 0.0020f, 20f, 0.46f);
-                _tab = MakeTone("min-tab", 1240f, 0.062f, 0.0025f, 16f, 0.34f);
-                _primary = MakeTone("min-primary", 980f, 0.085f, 0.0030f, 13f, 0.40f);
-                _close = MakeTone("min-close", 720f, 0.090f, 0.0030f, 12f, 0.36f);
-                _error = MakeTone("min-error", 260f, 0.130f, 0.0040f, 9f, 0.30f);
-
-                _ready = true;
-            }
-            catch
-            {
-                _ready = false;
-            }
+            _volume = Mathf.Clamp01(volume <= 0f ? DefaultVolume : volume);
         }
 
         public static void Play(MinSound sound)
         {
-            if (!_enabled || _source == null) return;
-            AudioClip clip = ClipOf(sound);
-            if (clip == null) return;
+            if (!_enabled) return;
+            if (!_initialized) Initialize(_log);
+
+            float[] data;
+            if (!Pcm.TryGetValue(sound, out data) || data == null || data.Length == 0) return;
+
+            AudioClip clip = null;
+            GameObject host = null;
             try
             {
-                _source.PlayOneShot(clip, _volume);
-            }
-            catch
-            {
-                // 音效失败不影响面板
-            }
-        }
+                clip = AudioClip.Create("min-" + sound, data.Length, 1, SampleRate, false);
+                if (clip == null)
+                {
+                    Log("[MinAudio] clip 创建失败 " + sound);
+                    return;
+                }
 
-        private static AudioClip ClipOf(MinSound sound)
-        {
-            switch (sound)
+                if (!clip.SetData(data, 0))
+                {
+                    Log("[MinAudio] SetData 失败 " + sound);
+                    Destroy(clip);
+                    return;
+                }
+
+                host = new GameObject("SENTINEL.MIN.Audio");
+                Camera camera = Camera.main;
+                if (camera != null) host.transform.position = camera.transform.position;
+
+                AudioSource src = host.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+                src.dopplerLevel = 0f;
+                src.bypassEffects = true;
+                src.bypassListenerEffects = true;
+                src.bypassReverbZones = true;
+                src.ignoreListenerPause = true;
+                src.ignoreListenerVolume = true;
+                src.priority = 0;
+                src.volume = _volume;
+                src.PlayOneShot(clip, 1f);
+
+                if (!_loggedFirstPlay)
+                {
+                    _loggedFirstPlay = true;
+                    int listeners = 0;
+                    try { listeners = UnityEngine.Object.FindObjectsOfType<AudioListener>().Length; } catch { }
+                    Log("[MinAudio] 首次播放 clip=" + clip.name +
+                        " samples=" + clip.samples +
+                        " listeners=" + listeners +
+                        " listenerVolume=" + AudioListener.volume.ToString("F2") +
+                        " outSampleRate=" + AudioSettings.outputSampleRate +
+                        " isPlaying=" + src.isPlaying);
+                }
+
+                UnityEngine.Object.Destroy(host, clip.length + 0.4f);
+                UnityEngine.Object.Destroy(clip, clip.length + 0.6f);
+            }
+            catch (Exception ex)
             {
-                case MinSound.Tap: return _tap;
-                case MinSound.Toggle: return _toggle;
-                case MinSound.Tab: return _tab;
-                case MinSound.Primary: return _primary;
-                case MinSound.Close: return _close;
-                default: return _error;
+                Log("[MinAudio] 播放失败 " + sound + ": " + ex.Message);
+                try { if (host != null) UnityEngine.Object.Destroy(host); } catch { }
+                try { if (clip != null) UnityEngine.Object.Destroy(clip); } catch { }
             }
         }
 
@@ -105,7 +140,7 @@ namespace SentinelMin.UI
         /// 合成一个「点击」音：主音 + 一点二次谐波，软起音后指数衰减。
         /// 没有滑音、没有噪声，听感接近 iOS 的轻点反馈。
         /// </summary>
-        private static AudioClip MakeTone(string name, float frequency, float seconds,
+        private static float[] MakeTone(float frequency, float seconds,
             float attackSeconds, float decayPower, float gain)
         {
             int samples = Mathf.Max(8, Mathf.RoundToInt(SampleRate * seconds));
@@ -125,9 +160,17 @@ namespace SentinelMin.UI
                 data[i] = (fundamental + harmonic) * envelope * gain;
             }
 
-            AudioClip clip = AudioClip.Create(name, samples, 1, SampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
+        }
+
+        private static void Log(string message)
+        {
+            try { _log?.Invoke(message); } catch { }
+        }
+
+        private static void Destroy(UnityEngine.Object target)
+        {
+            try { UnityEngine.Object.Destroy(target); } catch { }
         }
     }
 }
