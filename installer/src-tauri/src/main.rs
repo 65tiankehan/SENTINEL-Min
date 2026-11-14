@@ -326,6 +326,14 @@ fn main() {
             product_info
         ])
         .setup(|app| {
+            // WebView2 会跟随系统「放大文字/缩放」把页面按 1.25 渲染，窗口却是 1:1 物理像素，
+            // 结果内容比窗口大、右下角按钮被裁掉。强制 1.0 让设计稿的像素等于窗口像素。
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_zoom(1.0);
+                // 窗口按「逻辑像素」再定一次尺寸，避免 125% 缩放下窗口是 520 物理像素、
+                // 而 WebView2 按 416 CSS 像素排版，导致右侧按钮被裁。
+                let _ = window.set_size(tauri::LogicalSize::new(520.0, 448.0));
+            }
             if std::env::args().any(|arg| arg == "--uninstall") {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.eval("window.__START_UNINSTALL__ = true;");
