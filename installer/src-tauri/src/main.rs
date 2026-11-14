@@ -328,6 +328,7 @@ fn main() {
         .setup(|app| {
             // WebView2 会跟随系统「放大文字/缩放」把页面按 1.25 渲染，窗口却是 1:1 物理像素，
             // 结果内容比窗口大、右下角按钮被裁掉。强制 1.0 让设计稿的像素等于窗口像素。
+            apply_window_rounding(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_zoom(1.0);
                 // 窗口按「逻辑像素」再定一次尺寸，避免 125% 缩放下窗口是 520 物理像素、
@@ -344,3 +345,47 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("SENTINEL MIN 安装器启动失败");
 }
+
+/// 无边框透明窗请求 DWM 圆角（Win11 一致）：WebView2 在本机不合成透明，
+/// 靠窗口区域的圆角裁切才能得到真正的圆角，而不是四角方形。
+#[cfg(windows)]
+fn apply_window_rounding(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window("main") {
+        if let Ok(hwnd) = w.hwnd() {
+            use windows_sys::Win32::Graphics::Dwm::{
+                DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+            };
+            let pref = DWMWCP_ROUND as u32;
+            unsafe {
+                // Win11 才认；Win10 返回错误码，下面用窗口区域兜底
+                DwmSetWindowAttribute(
+                    hwnd.0,
+                    DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                    &pref as *const u32 as *const core::ffi::c_void,
+                    4,
+                );
+
+                // Win10（本机 19045）DWM 不支持圆角，改用窗口区域裁切。
+                use windows_sys::Win32::Foundation::RECT;
+                use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+                use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+                let mut rect: RECT = core::mem::zeroed();
+                if GetWindowRect(hwnd.0, &mut rect) != 0 {
+                    let width = rect.right - rect.left;
+                    let height = rect.bottom - rect.top;
+                    // 18 逻辑像素，按 520 宽等比换算到实际像素（125% 缩放时约 22px）
+                    let radius = (18.0f32 * (width as f32 / 520.0)).round() as i32;
+                    let rgn = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
+                    if !rgn.is_null() {
+                        SetWindowRgn(hwnd.0, rgn, 1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_window_rounding(_app: &tauri::AppHandle) {}
