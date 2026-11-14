@@ -191,3 +191,13 @@ var equipment = player.InventoryController?.Inventory?.Equipment;
 - `Tick` 的闸门从「只看 `Enhance`」改为「`Enhance || RepairWeapon || RepairArmor`」，所以只修耐久、不开附魔也能用
 - 维修页从 6 行变 8 行：新增 `武器 · 补满耐久`（Cyan/修）、`护甲 · 补满耐久`（Green/甲）
 - `RepairEnhanceService.Repaired` 暴露上一拍的补满件数；`SummaryText` 改成「已强化 N 件 · 已修 M 件」
+
+### 面板限高 + 内容区无滚动条滚动（2026-11-14）
+
+内容高度超过屏幕时，面板不再跟着内容无限变高（那样会溢出到屏幕外、页脚被顶掉），改为：
+
+- 面板高度 = `Mathf.Min(desired, virtualH - 96f)`
+- 头部（标题 + 页签）、底部（SPT / F7 收起）固定不动，中间内容区变成滚动视口
+- `GUI.BeginScrollView(view, scroll, content, false, false)` 两个 `false` 直接关掉横向/纵向滚动条
+- 同时把 `GUI.skin.scrollView` 临时换成 `GUIStyle.none`，避免 ScrollView 自己那层皮肤底图透出来
+- 切页签时滚动位置归零（`_scrollTab` 比对）

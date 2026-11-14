@@ -21,6 +21,8 @@ namespace SentinelMin.UI
         private string _lastSnapshot;
         private float _statusFlash;
         private string _statusText = string.Empty;
+        private float _scroll;
+        private int _scrollTab = -1;
 
         public MinPanel(Core.MinSettings settings)
         {
@@ -45,7 +47,11 @@ namespace SentinelMin.UI
             {
                 float virtualW = Screen.width / scale;
                 float virtualH = Screen.height / scale;
-                float height = ContentHeight(_settings.Tab);
+
+                // 内容超过屏幕时不再硬撑（会溢出到面板外），改成限高 + 内容区滚动。
+                float desired = ContentHeight(_settings.Tab);
+                float maxHeight = virtualH - 96f;
+                float height = Mathf.Min(desired, maxHeight);
                 var rect = new Rect(
                     Mathf.Round((virtualW - PanelWidth) * 0.5f),
                     Mathf.Round((virtualH - height) * 0.5f),
@@ -72,8 +78,41 @@ namespace SentinelMin.UI
                 float y = rect.y;
                 y = DrawHeader(rect, y);
                 y = DrawTabs(rect, y);
-                y = DrawBody(rect, y);
-                DrawFooter(rect, y);
+
+                // ── 内容区：够高就原地画，不够高就变成无滚动条的滚动区 ──
+                const float footerHeight = 34f;
+                float bodyView = Mathf.Max(height - (y - rect.y) - footerHeight, 0f);
+                float bodyContent = Mathf.Max(desired - (y - rect.y) - footerHeight, 0f);
+
+                if (bodyContent > bodyView + 0.5f)
+                {
+                    if (_scrollTab != _settings.Tab)
+                    {
+                        _scrollTab = _settings.Tab;
+                        _scroll = 0f;
+                    }
+
+                    var view = new Rect(rect.x, y, rect.width, bodyView);
+                    var content = new Rect(0f, 0f, rect.width, bodyContent);
+
+                    // 只关掉 ScrollView 自己的皮肤背景与滚动条，滚动条仍可滚但看不见。
+                    GUIStyle savedScrollView = GUI.skin.scrollView;
+                    GUI.skin.scrollView = GUIStyle.none;
+                    var scrollPos = new Vector2(0f, Mathf.Clamp(_scroll, 0f, bodyContent - bodyView));
+                    scrollPos = GUI.BeginScrollView(view, scrollPos, content, false, false);
+                    _scroll = scrollPos.y;
+                    DrawBody(new Rect(0f, 0f, rect.width, bodyContent), 0f);
+                    GUI.EndScrollView();
+                    GUI.skin.scrollView = savedScrollView;
+                }
+                else
+                {
+                    _scroll = 0f;
+                    _scrollTab = _settings.Tab;
+                    DrawBody(rect, y);
+                }
+
+                DrawFooter(rect, rect.y + height - footerHeight);
             }
             finally
             {
