@@ -155,7 +155,7 @@ namespace SentinelMin.UI
             {
                 case 0: return 5;
                 case 1: return 6;
-                default: return 6;
+                default: return 8;
             }
         }
 
@@ -234,7 +234,7 @@ namespace SentinelMin.UI
 
             // 队伍分组
             GroupTitle(panel, ref y, "队伍", StatusText());
-            y = Card(panel, y, 5, (row, rowY) =>
+            y = Card(panel, y, RowCount(0), (row, rowY) =>
             {
                 switch (row)
                 {
@@ -285,7 +285,7 @@ namespace SentinelMin.UI
 
             GroupTitle(panel, ref y, "医疗物品", PageMeta("勾选数量后点上方「发放」"));
 
-            y = Card(panel, y, 6, (row, rowY) =>
+            y = Card(panel, y, RowCount(1), (row, rowY) =>
             {
                 switch (row)
                 {
@@ -323,7 +323,7 @@ namespace SentinelMin.UI
 
             GroupTitle(panel, ref y, "装备强化", PageMeta(_settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭"));
 
-            y = Card(panel, y, 8, (row, rowY) =>
+            y = Card(panel, y, RowCount(2), (row, rowY) =>
             {
                 switch (row)
                 {

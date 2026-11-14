@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>SENTINEL MIN · 安装器设计稿</title>
+<style>
+  :root{
+    --bg:#000; --bg2:#1c1c1e; --bg3:#2c2c2e; --bg4:#3a3a3c;
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.65);
+    --blue:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a;
+    --indigo:#5e5ce6; --cyan:#64d2ff; --brown:#ac8e68; --purple:#bf5af2;
+  }
+  *{box-sizing:border-box; -webkit-font-smoothing:antialiased}
+  html,body{margin:0;background:#000;color:var(--label);
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .board{padding:40px 44px 56px}
+  .board h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  .board .lead{color:var(--label2); font-size:13px; margin:0 0 34px}
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:34px 30px}
+  .frameWrap{display:flex; flex-direction:column; gap:10px}
+  .cap{font-size:12px; color:var(--label3); letter-spacing:.3px}
+
+  /* ── 窗口 ── */
+  .win{width:100%; height:392px; background:var(--bg2); border-radius:20px;
+       border:1px solid rgba(255,255,255,.06); overflow:hidden; display:flex; flex-direction:column;
+       box-shadow:0 26px 60px rgba(0,0,0,.65)}
+  .win .bar{height:44px; display:flex; align-items:center; gap:10px; padding:0 14px;
+       border-bottom:1px solid var(--sep); background:rgba(28,28,30,.94)}
+  .mark{width:22px; height:22px; border-radius:7px; background:linear-gradient(160deg,#ffd60a,#ff9f0a);
+       color:#1a1200; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center;
+       box-shadow:0 1px 4px rgba(255,159,10,.35)}
+  .bar b{font-size:12.5px; letter-spacing:.4px}
+  .bar .ver{margin-left:auto; font-size:11px; color:var(--label3)}
+  .body{flex:1; padding:16px 18px; display:flex; flex-direction:column; gap:9px; min-height:0; overflow:hidden}
+  .foot{margin-top:auto; padding:12px 20px 16px; display:flex; gap:10px; align-items:center}
+
+  h2{font-size:19px; margin:0; letter-spacing:.2px}
+  .sub{font-size:12px; color:var(--label2); margin:0}
+  .gh{display:flex; align-items:baseline; justify-content:space-between; font-size:11.5px; color:var(--label2)}
+  .gh span:last-child{color:var(--label3)}
+
+  .card{background:var(--bg3); border-radius:14px; overflow:hidden; flex:none}
+  .row{display:flex; align-items:center; gap:10px; padding:9px 12px; min-height:42px; flex:none}
+  .row + .row{border-top:1px solid var(--sep)}
+  .ico{width:26px; height:26px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+       font-size:12px; font-weight:700; flex:none}
+  .t b{display:block; font-size:12.5px; font-weight:600}
+  .t span{display:block; font-size:11px; color:var(--label2); margin-top:2px; line-height:1.35}
+  .grow{flex:1; min-width:0}
+
+  .sw{width:40px; height:24px; border-radius:12px; background:var(--bg4); position:relative; flex:none}
+  .sw::after{content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
+       background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.4)}
+  .sw.on{background:var(--green)}
+  .sw.on::after{left:18px}
+
+  .btn{height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center;
+       font-size:12.5px; font-weight:600; flex:none}
+  .btn.primary{flex:1; background:var(--blue); color:#fff; box-shadow:0 6px 18px rgba(10,132,255,.28)}
+  .btn.ghost{background:rgba(120,120,128,.22); color:var(--label); padding:0 16px; min-width:78px}
+  .btn.wide{flex:1}
+
+  .path{font-size:11px; color:var(--label2); font-family:ui-monospace,"SF Mono",Consolas,monospace;
+        background:var(--bg3); border-radius:9px; padding:9px 11px; border:1px solid rgba(255,255,255,.04)}
+
+  .bar-progress{height:8px; border-radius:4px; background:var(--bg4); overflow:hidden}
+  .bar-progress i{display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,#0a84ff,#64d2ff)}
+  .log{font-family:ui-monospace,"SF Mono",Consolas,monospace; font-size:10.5px; color:var(--label3);
+       display:flex; flex-direction:column; gap:5px}
+  .log b{color:var(--label2); font-weight:400}
+
+  .ok{width:56px; height:56px; border-radius:28px; background:rgba(48,209,88,.16); color:var(--green);
+      font-size:26px; display:flex; align-items:center; justify-content:center; margin:6px auto 2px}
+  .center{text-align:center}
+  .kv{display:flex; justify-content:space-between; font-size:12px; color:var(--label2); padding:9px 13px}
+  .kv + .kv{border-top:1px solid var(--sep)}
+  .kv b{color:var(--label); font-weight:600}
+  .badge{font-size:10.5px; padding:2px 7px; border-radius:6px; font-weight:600}
+  .warn{background:rgba(255,159,10,.16); color:var(--orange)}
+  .err{background:rgba(255,69,58,.16); color:var(--red)}
+</style>
+</head>
+<body>
+<div class="board">
+  <h1>SENTINEL MIN · 安装器设计稿</h1>
+  <p class="lead">iOS 26 设计语言（暗色）· 单窗口四步 + 两个异常态 · 圆角 20 / 卡片 14 · 主色只用于主按钮与进度</p>
+
+  <div class="grid">
+
+    <!-- ① 欢迎 -->
+    <div class="frameWrap">
+      <div class="cap">① 欢迎 —— 先认路径，再开始</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">v0.1.0</span></div>
+        <div class="body">
+          <div>
+            <h2>保镖与救援，一个开关</h2>
+            <p class="sub">给 SPT 4.1.6 的小体积版本：只保留队友、医疗、维修三件事。</p>
+          </div>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">队</div>
+              <div class="t grow"><b>保镖 AI</b><span>端到端决策：跟随、绕角、边跑边打、自我治疗</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">药</div>
+              <div class="t grow"><b>医疗发放</b><span>六样固定医疗，按局发到背包</span></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">修</div>
+              <div class="t grow"><b>维修强化</b><span>原版附魔直写 + 武器护甲补满耐久</span></div>
+            </div>
+          </div>
+          <div class="gh"><span>检测到的游戏目录</span><span>已找到 2 项</span></div>
+          <div class="path">E:\EFT　·　SPT 4.1.6　·　BepInEx 已安装</div>
+        </div>
+        <div class="foot">
+          <div class="btn primary">开始安装</div>
+          <div class="btn ghost">重新检测</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 选择组件 -->
+    <div class="frameWrap">
+      <div class="cap">② 选择组件 —— 默认全开，可单关</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">第 2 步 / 共 3 步</span></div>
+        <div class="body">
+          <div>
+            <h2>装什么</h2>
+            <p class="sub">客户端面板与服务端模组一起装，才能生成保镖。</p>
+          </div>
+          <div class="gh"><span>组件</span><span>共 4.6 MB</span></div>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">面</div>
+              <div class="t grow"><b>游戏面板</b><span>F7 打开的三页签面板</span></div>
+              <div class="sw on"></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(191,90,242,.16);color:var(--purple)">服</div>
+              <div class="t grow"><b>服务端模组</b><span>保镖 profile 生成路由</span></div>
+              <div class="sw on"></div>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(100,210,255,.14);color:var(--cyan)">捷</div>
+              <div class="t grow"><b>桌面快捷方式</b><span>指向 SPT 启动器</span></div>
+              <div class="sw"></div>
+            </div>
+          </div>
+          <div class="gh"><span>安装位置</span><span>需要 6 MB</span></div>
+          <div class="path">E:\EFT\BepInEx\plugins\SENTINEL.Min</div>
+        </div>
+        <div class="foot">
+          <div class="btn ghost">上一步</div>
+          <div class="btn primary">安装</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 安装中 -->
+    <div class="frameWrap">
+      <div class="cap">③ 安装中 —— 进度与日志同屏</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">正在安装</span></div>
+        <div class="body">
+          <div>
+            <h2>正在写入 6 个文件</h2>
+            <p class="sub">不要关闭窗口，进度条走完会自动进入下一步。</p>
+          </div>
+          <div class="card" style="padding:11px 12px">
+            <div class="gh" style="margin-bottom:8px"><span>整体进度</span><span>62% · 还需约 3 秒</span></div>
+            <div class="bar-progress"><i style="width:62%"></i></div>
+          </div>
+          <div class="card" style="padding:11px 12px">
+            <div class="log">
+              <div><b>✓</b> 校验 BepInEx 版本 5.4.23</div>
+              <div><b>✓</b> 复制 SENTINEL.Min.dll（166 KB）</div>
+              <div><b>✓</b> 复制服务端模组 SENTINEL.Min.Server.dll（29 KB）</div>
+              <div><b>·</b> 写入 package.json …</div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn ghost wide">取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 完成 -->
+    <div class="frameWrap">
+      <div class="cap">④ 完成 —— 一句话说清下一步</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">v0.1.0</span></div>
+        <div class="body">
+          <div class="ok">✓</div>
+          <div class="center">
+            <h2>安装完成</h2>
+            <p class="sub">进图后按 <b style="color:#fff">F7</b> 打开面板。</p>
+          </div>
+          <div class="card">
+            <div class="kv"><span>客户端</span><b>SENTINEL.Min.dll · 166 KB</b></div>
+            <div class="kv"><span>服务端</span><b>SENTINEL.Min.Server.dll · 29 KB</b></div>
+            <div class="kv"><span>安装位置</span><b>E:\EFT</b></div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn primary">打开游戏目录</div>
+          <div class="btn ghost">完成</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤ 前置检查失败 -->
+    <div class="frameWrap">
+      <div class="cap">⑤ 前置缺失 —— 只指出缺哪一项</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">检查未通过</span></div>
+        <div class="body">
+          <div>
+            <h2>缺 BigBrain</h2>
+            <p class="sub">保镖的 AI 层要挂在 BigBrain 上，没有它面板能开、保镖不会动。</p>
+          </div>
+          <div class="card">
+            <div class="row">
+              <div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">✓</div>
+              <div class="t grow"><b>BepInEx 5.4.23</b><span>已安装</span></div>
+              <span class="badge warn">正常</span>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">!</div>
+              <div class="t grow"><b>BigBrain 1.5.0</b><span>未检测到 DrakiaXYZ-BigBrain 目录</span></div>
+              <span class="badge err">缺失</span>
+            </div>
+            <div class="row">
+              <div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">✓</div>
+              <div class="t grow"><b>SPT 4.1.6</b><span>客户端与服务端版本匹配</span></div>
+              <span class="badge warn">正常</span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn primary">仍要继续</div>
+          <div class="btn ghost">去下载</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑥ 卸载确认 -->
+    <div class="frameWrap">
+      <div class="cap">⑥ 卸载 —— 明确列出会被删的东西</div>
+      <div class="win">
+        <div class="bar"><div class="mark">S</div><b>SENTINEL MIN</b><span class="ver">卸载</span></div>
+        <div class="body">
+          <div>
+            <h2>要删掉这些</h2>
+            <p class="sub">设置文件会保留，重装后读回原来的开关。</p>
+          </div>
+          <div class="card">
+            <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">删</div>
+              <div class="t grow"><b>BepInEx\plugins\SENTINEL.Min</b><span>面板 dll 与 pdb</span></div></div>
+            <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">删</div>
+              <div class="t grow"><b>SPT_Runtime\user\mods\SENTINEL.Min.Server</b><span>服务端模组</span></div></div>
+            <div class="row"><div class="ico" style="background:rgba(120,120,128,.24);color:var(--label2)">留</div>
+              <div class="t grow"><b>BepInEx\config\SENTINEL-Min.json</b><span>你的开关设置</span></div></div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn primary" style="background:var(--red);box-shadow:0 6px 18px rgba(255,69,58,.26)">卸载</div>
+          <div class="btn ghost">取消</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

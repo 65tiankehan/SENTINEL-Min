@@ -201,3 +201,13 @@ var equipment = player.InventoryController?.Inventory?.Equipment;
 - `GUI.BeginScrollView(view, scroll, content, false, false)` 两个 `false` 直接关掉横向/纵向滚动条
 - 同时把 `GUI.skin.scrollView` 临时换成 `GUIStyle.none`，避免 ScrollView 自己那层皮肤底图透出来
 - 切页签时滚动位置归零（`_scrollTab` 比对）
+
+### 溢出真因：RowCount 与 Card 行数不同步（2026-11-14）
+
+上一版把维修页从 6 行加到 8 行，但 `RowCount(2)` 还写着 6（早先那次字符串替换因换行符不匹配静默失败了），于是：
+
+- `ContentHeight` 按 6 行算 → 面板高度少 116 px
+- `Card(panel, y, 8, …)` 仍画 8 行 → 第 7、8 行盖到页脚下面、并溢出面板底边
+- 因为 `bodyContent == bodyView`（都按 6 行算），滚动分支压根没触发，看起来"限高没生效"
+
+修法：三页的 `Card(...)` 行数统一改成 `RowCount(0/1/2)`，高度与绘制从此同一个来源；`RowCount(2)` 改回 8。
