@@ -161,3 +161,22 @@ MIN 的 `FindBotsController()` 只有一条路：`UnityEngine.Object.FindObjects
 1. `AliasKeys` 多关键字匹配（`Name` + `ShortName` 一起搜），MULE 补 `m.u.l.e` / `b-tg`
 2. `TemplateExists()` 校验兜底 id 真在 `ItemFactory.ItemTemplates` 里，不在就记 `med-resolve …=MISSING` 并跳过，而不是造物品时炸
 3. `GrantNow` 逐样 try/catch：单样失败只跳过它，其余照发
+
+### 维修强化的作用范围（2026-11-14）
+
+结论：从第一版起就只写**本机玩家自己**的装备，NPC / 保镖从未被碰过。遍历源是
+`MinGameState.LocalPlayer.InventoryController.Inventory.Equipment.GetAllItems()`，
+不含任何 BotOwner / 其它 Player。
+
+这轮把它写成硬约束，防止以后误改：
+
+```csharp
+if (MinGameState.GameWorld == null) return 0;                 // 不在局内不写
+Player player = MinGameState.LocalPlayer;
+if (player == null || player.IsAI || player.AIData != null) return 0;   // AI 一律拒绝
+var equipment = player.InventoryController?.Inventory?.Equipment;
+```
+
+- `Player.IsAI` 的实现在反编译里是 `AIData != null && AIData.IsAI`，所以「保镖（Player 子类）」「Scav/PMC AI」都会被这一道挡住
+- `Clear()` 同样加了这三道
+- 新增一行范围自证日志：`[Min] enhance-scope profile=… isAi=False (只写本机玩家装备)`，换 profile 时才打一次

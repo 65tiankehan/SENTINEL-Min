@@ -30,6 +30,7 @@ namespace SentinelMin.Core
         };
 
         private static float _nextApply;
+        private static string _loggedScopeProfile;
         private static int _applied;
 
         public static int Applied => _applied;
@@ -66,12 +67,40 @@ namespace SentinelMin.Core
 
             try
             {
-                Player player = MinGameState.LocalPlayer;
-                var equipment = player?.InventoryController?.Inventory?.Equipment;
-                if (equipment == null || settings == null)
+                if (settings == null)
                 {
                     _applied = 0;
                     return 0;
+                }
+
+                // 范围硬约束：只碰本机玩家自己的装备。
+                // - GameWorld 为空（不在局内）直接不写，避免把驻留状态写到藏身处/仓库里
+                // - IsAI / AIData 非空一律拒绝：保镖、Scav、PMC AI 的武器护甲永远不碰
+                if (MinGameState.GameWorld == null)
+                {
+                    _applied = 0;
+                    return 0;
+                }
+
+                Player player = MinGameState.LocalPlayer;
+                if (player == null || player.IsAI || player.AIData != null)
+                {
+                    _applied = 0;
+                    return 0;
+                }
+
+                var equipment = player.InventoryController?.Inventory?.Equipment;
+                if (equipment == null)
+                {
+                    _applied = 0;
+                    return 0;
+                }
+
+                if (_loggedScopeProfile != player.ProfileId)
+                {
+                    _loggedScopeProfile = player.ProfileId;
+                    SentinelMinPlugin.Log?.LogInfo("[Min] enhance-scope profile=" + player.ProfileId +
+                                " isAi=" + player.IsAI + " (只写本机玩家装备)");
                 }
 
                 int grade = Mathf.Clamp(settings.Grade, 0, GradeValues.Length - 1);
@@ -119,8 +148,12 @@ namespace SentinelMin.Core
 
             try
             {
+                if (MinGameState.GameWorld == null) return 0;
+
                 Player player = MinGameState.LocalPlayer;
-                var equipment = player?.InventoryController?.Inventory?.Equipment;
+                if (player == null || player.IsAI || player.AIData != null) return 0;
+
+                var equipment = player.InventoryController?.Inventory?.Equipment;
                 if (equipment == null) return 0;
 
                 foreach (Item item in equipment.GetAllItems())
