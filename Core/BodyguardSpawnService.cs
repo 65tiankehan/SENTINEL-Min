@@ -100,6 +100,104 @@ namespace SentinelMin.Core
             return BotSpawnEngine.TryConsumeResult(out result);
         }
 
+        /// <summary>已编入的保镖数量（面板显示 3/3 已就位）。</summary>
+        public static int FollowerCount()
+        {
+            try { return BodyguardAiRegistry.Snapshot().Count; }
+            catch { return 0; }
+        }
+
+        /// <summary>集结：清掉它们的交战目标、在原地停下，下一拍模型会把它们重新带回编队。</summary>
+        public static bool Regroup(out string message)
+        {
+            message = null;
+            try
+            {
+                Player player = MinGameState.LocalPlayer;
+                if (player == null)
+                {
+                    message = "还没进图";
+                    return false;
+                }
+
+                var owners = BodyguardAiRegistry.Snapshot();
+                if (owners.Count == 0)
+                {
+                    message = "场上还没有编入的保镖";
+                    return false;
+                }
+
+                int moved = 0;
+                foreach (BotOwner owner in owners)
+                {
+                    try
+                    {
+                        if (BodyguardAiRegistry.TryGet(owner, out BodyguardAiRegistration registration))
+                        {
+                            registration.Leader = player;
+                        }
+
+                        BodyguardShadow.NoteMoveTarget(owner, owner.Position);
+                        owner.Memory.GoalEnemy = null;
+                        owner.StopMove();
+                        moved++;
+                    }
+                    catch (Exception inner)
+                    {
+                        Log("[Min] regroup-skip " + inner.Message);
+                    }
+                }
+
+                message = "已集结 " + moved + " 名保镖";
+                Log("[Min] regroup count=" + moved);
+                return moved > 0;
+            }
+            catch (Exception ex)
+            {
+                message = "集结失败：" + ex.Message;
+                Log("[Min] regroup-exception " + ex);
+                return false;
+            }
+        }
+
+        /// <summary>解散：解除编入（保镖留在场上，交回原生 AI），不进图也能用。</summary>
+        public static bool Dismiss(out string message)
+        {
+            message = null;
+            try
+            {
+                var owners = BodyguardAiRegistry.Snapshot();
+                if (owners.Count == 0)
+                {
+                    message = "场上还没有编入的保镖";
+                    return false;
+                }
+
+                int released = 0;
+                foreach (BotOwner owner in owners)
+                {
+                    try
+                    {
+                        if (BodyguardAiRegistry.Release(owner)) released++;
+                    }
+                    catch (Exception inner)
+                    {
+                        Log("[Min] dismiss-skip " + inner.Message);
+                    }
+                }
+
+                message = "已解散 " + released + " 名保镖";
+                Log("[Min] dismiss count=" + released);
+                return released > 0;
+            }
+            catch (Exception ex)
+            {
+                message = "解散失败：" + ex.Message;
+                Log("[Min] dismiss-exception " + ex);
+                return false;
+            }
+        }
+
         private static object FindBotsController()
         {
             // 4.1.6 的 BotsController 不是 UnityEngine.Object 派生类型，只能按类型反射找场景实例。

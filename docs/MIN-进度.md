@@ -32,3 +32,10 @@
 | Error | 260 Hz | 130 ms | 操作失败提示 |
 
 合成公式：主音正弦 + 0.32 倍二次谐波，软起音后指数衰减（无滑音、无噪声）。
+
+## M2b 生成链路收口（2026-11-14）
+
+- 「集结」：遍历已编入的保镖 → 把 `Leader` 重新指到玩家 → `Memory.GoalEnemy = null` → `StopMove()` → 下一拍模型按队形点重新带回。
+- 「解散」：`BodyguardAiRegistry.Release(owner)` 解除编入，保镖留在场上交回原生 AI（不做销毁，避免动 EFT 的 BotOwner 生命周期）。
+- 队伍行 meta 改成真实读数：`FollowerCount() / TeamSize 已就位`。
+- `BodyguardAiRegistry` 新增 `Order` 顺序表 + `Snapshot()` / `Release()`（`ConditionalWeakTable` 本身不能枚举）。

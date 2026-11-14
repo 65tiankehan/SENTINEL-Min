@@ -181,12 +181,14 @@ namespace SentinelMin.UI
             }
             if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight), "集结"))
             {
-                Flash("集结逻辑在 M2b 接入");
+                bool ok = Core.BodyguardSpawnService.Regroup(out string message);
+                Flash(message, !ok);
                 MinAudio.Play(MinSound.Tap);
             }
             if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight), "解散"))
             {
-                Flash("解散逻辑在 M2b 接入");
+                bool ok = Core.BodyguardSpawnService.Dismiss(out string message);
+                Flash(message, !ok);
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
@@ -378,8 +380,8 @@ namespace SentinelMin.UI
 
         private string StatusText()
         {
-            if (string.IsNullOrEmpty(_statusText)) return "3 / 3 已就位";
-            return Time.realtimeSinceStartup - _statusFlash < 3.5f ? _statusText : "3 / 3 已就位";
+            if (string.IsNullOrEmpty(_statusText)) return Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
+            return Time.realtimeSinceStartup - _statusFlash < 3.5f ? _statusText : Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
         }
 
         private static void DrawFooter(Rect panel, float y)
@@ -393,6 +395,7 @@ namespace SentinelMin.UI
         }
     }
 }
+
 
 
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -117,6 +118,10 @@ namespace SentinelMin.Core
                 BotOwner,
                 BodyguardAiRegistration>();
 
+        /// <summary>注册顺序表，供面板「集结 / 解散」遍历已编入的保镖。</summary>
+        private static readonly List<BotOwner> Order =
+            new List<BotOwner>();
+
         public static void Register(
             BotOwner botOwner,
             Player leader,
@@ -139,6 +144,14 @@ namespace SentinelMin.Core
                     followerIndex;
                 registration.Log = log;
             }
+
+            lock (Order)
+            {
+                if (!Order.Contains(botOwner))
+                {
+                    Order.Add(botOwner);
+                }
+            }
         }
 
         public static bool TryGet(
@@ -151,6 +164,50 @@ namespace SentinelMin.Core
                        botOwner,
                        out registration) &&
                    registration.Leader != null;
+        }
+
+        /// <summary>按注册顺序拿到当前还活着的保镖（MIN 面板的集结/解散要用）。</summary>
+        public static List<BotOwner> Snapshot()
+        {
+            var result = new List<BotOwner>();
+            lock (Order)
+            {
+                for (int i = Order.Count - 1; i >= 0; i--)
+                {
+                    BotOwner owner = Order[i];
+                    if (owner == null)
+                    {
+                        Order.RemoveAt(i);
+                        continue;
+                    }
+
+                    if (TryGet(owner, out _))
+                    {
+                        result.Add(owner);
+                    }
+                    else
+                    {
+                        Order.RemoveAt(i);
+                    }
+                }
+            }
+
+            result.Reverse();
+            return result;
+        }
+
+        /// <summary>解除编入：保镖留在场上，但不再由我们的行为层驱动。</summary>
+        public static bool Release(BotOwner botOwner)
+        {
+            if (botOwner == null)
+                return false;
+
+            lock (Order)
+            {
+                Order.Remove(botOwner);
+            }
+
+            return Registrations.Remove(botOwner);
         }
     }
 
@@ -204,6 +261,7 @@ namespace SentinelMin.Core
         }
     }
 }
+
 
 
 
