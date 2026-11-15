@@ -1,0 +1,7 @@
+{
+  "name": "sentinel-min-server",
+  "version": "0.1.0",
+  "author": "SENTINEL",
+  "license": "MIT",
+  "description": "SENTINEL MIN server-side: 保镖 profile 生成路由。"
+}
