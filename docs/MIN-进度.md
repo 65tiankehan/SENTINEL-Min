@@ -306,3 +306,11 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - 一件没勾时落 `[Min] <tag>-skip reason=no-selection 勾选合计=N`；
 - 两组合计为 0 时面板给红字「先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）」——
   `×0` 就是最左那档 0 件，之前一路点最左边会攒出「十行全 0」。
+### 安装器 0.1.8 与发布库（2026-11-16）
+
+- 重打顺序：三处版本（`tauri.conf.json`、`ui\index.html`）→ `build-payload.ps1 -SptClientDir "E:\EFT"` → `cargo build --release --offline` → 拷 `target\release\sentinel-min-installer.exe` 成 `dist\SENTINEL-MIN-Setup.exe`。**版本要改在 cargo 之前**，否则内嵌 UI 与 Windows 版本资源会半新半旧。
+- `dist\SENTINEL-MIN-Setup.exe` **3,073,536 B**，sha256 `3E12FC5CA3C249C47D29030371EC1E9DBE8057C3B827FBC920BEC830CB13CD0B`；UTF-16 与 ASCII 都含 `0.1.8`、无 `0.1.7`。
+- `payload.zip` 131,032 B / 4 条目，其中 `SENTINEL.Min.dll` **180,224 B**（UTF-16 含 `0.1.8`）——即已含 `_resolving` 修复。
+- 发布库 `D:\sptEdior\SENTINEL-Min-Dist`：新资产 `sm-3e12fc5c.exe`，README 版本表/资产表/下载地址同步（0.1.8 = 当前，0.1.7 标注已被取代），并修正 0.1.0 资产大小声明（3,064,832 → **3,065,856 B**）。
+- 提交：`SENTINEL-Min` `fe336c6`、`SENTINEL-Min-Dist` `5f1b34e` / `f69ba59`。
+- 待做：`git push` 发布库 + 在 GitHub 建 `min-0.1.8` release 上传该 exe（本地提交不代表已发布）。
