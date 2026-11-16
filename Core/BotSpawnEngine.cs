@@ -42,6 +42,16 @@ namespace SentinelMin.Core
         // 生成请求在途，避免请求跨越战局结束后继续访问已销毁的 Zone/CorePoint。
         private static Task _spawnChainTail = Task.CompletedTask;
         private static readonly object _spawnChainLock = new object();
+        /// <summary>当前是否有生成请求在排队/加载中。</summary>
+        public static bool IsBusy =>
+            _spawnRequestGate.IsActive;
+
+        /// <summary>资源加载进度 0~1；无加载时为 0。</summary>
+        public static float LoadProgress { get; private set; }
+
+        /// <summary>资源加载阶段名；无加载时为 null。</summary>
+        public static string LoadStage { get; private set; }
+
         private static readonly BotSpawnRequestGate _spawnRequestGate =
             new BotSpawnRequestGate();
         private static readonly BotSpawnResultChannel _spawnResults =
@@ -126,10 +136,14 @@ namespace SentinelMin.Core
 
                 if (!_spawnRequestGate.TryEnter())
                 {
-                    error = "spawn_request_busy";
+                    int percent = (int)(LoadProgress * 100f);
+                    error = LoadStage == null
+                        ? "上一次生成还在进行，请稍候"
+                        : "正在加载装备资源 " + percent + "%，完成前请稍候";
                     Log(
                         "[BotSpawn] 请求被拒绝: " +
-                        "spawn_request_busy");
+                        $"busy stage={LoadStage ?? "none"} " +
+                        $"progress={LoadProgress:F3}");
                     return false;
                 }
                 gateEntered = true;
@@ -198,6 +212,8 @@ namespace SentinelMin.Core
                         finally
                         {
                             _spawnRequestGate.Exit();
+                            LoadProgress = 0f;
+                            LoadStage = null;
                             Log("[BotSpawn] 请求门控已释放");
                         }
                     }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext()).Unwrap();
@@ -753,6 +769,8 @@ namespace SentinelMin.Core
                         Interlocked.Exchange(
                             ref lastProgressTimestamp,
                             now);
+                        LoadProgress = value.Progress;
+                        LoadStage = value.Stage.ToString();
                         Log(
                             "[BotSpawn] 6b-progress) " +
                             "strategy=batch_single_native_request " +
@@ -1121,7 +1139,7 @@ namespace SentinelMin.Core
                 BotOwner owner,
                 Player localPlayer)
         {
-            const int maxFrameWaits = 300;
+            const int maxFrameWaits = 600;
             int registrationFrame =
                 Time.frameCount;
             string reason =
@@ -1185,6 +1203,15 @@ namespace SentinelMin.Core
                     return;
                 }
 
+                if (attempt > 0 && attempt % 60 == 0)
+                {
+                    Log(
+                        "[BotSpawn] follower-wait " +
+                        $"attempt={attempt} " +
+                        $"state={(owner == null ? "null" : owner.BotState.ToString())} " +
+                        $"weaponReady={(owner != null && owner.WeaponManager != null && owner.WeaponManager.IsReady)} " +
+                        $"reason={reason}");
+                }
                 await Task.Yield();
             }
 
@@ -1273,7 +1300,34 @@ namespace SentinelMin.Core
                         "[BotSpawn] preactivate-fallback " +
                         $"profile={owner.ProfileId} " +
                         $"state={owner.BotState}");
-                    owner.WeaponManager.PreActivate();
+                    try
+                    {
+                        owner.WeaponManager.Selector.TakeMainWeapon();
+                        Log(
+                            "[BotSpawn] preactivate-takemain ok " +
+                            $"profile={owner.ProfileId}");
+                    }
+                    catch (Exception takeEx)
+                    {
+                        Log(
+                            "[BotSpawn] preactivate-takemain 异常: " +
+                            $"{takeEx.GetType().Name} " +
+                            $"{takeEx.Message}");
+                        try
+                        {
+                            owner.WeaponManager.PreActivate();
+                            Log(
+                                "[BotSpawn] preactivate-full ok " +
+                                $"profile={owner.ProfileId}");
+                        }
+                        catch (Exception fullEx)
+                        {
+                            Log(
+                                "[BotSpawn] preactivate-full 跳过: " +
+                                $"{fullEx.GetType().Name} " +
+                                $"{fullEx.Message}");
+                        }
+                    }
                 }
                 if (owner.BotState == EBotState.NonActive)
                 {
