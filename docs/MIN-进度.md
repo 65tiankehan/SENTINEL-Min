@@ -335,3 +335,10 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - **失败提示 3.5 秒 → 8 秒**：`MinPanel` 两处 `_statusBad ? 8f : 3.5f`。
 - **安装器 BigBrain 检测放宽**：`has_bigbrain_anywhere()` 从 `BepInEx/plugins` 递归三层按文件名找 `DrakiaXYZ-BigBrain.dll`，不再写死 `DrakiaXYZ-BigBrain/` 子目录。
 - 产物：dll 180,736 B；`installer\dist\SENTINEL-MIN-Setup.exe` 3,075,072 B，sha256 `A6EA78EC6CBC8ACB1E29C2FDCB7628ABF17B4C8F981080FEA4BC473AFC122208`。
+## 0.1.10 / 0.1.12（2026-11-16）保镖生成卡在 bot_not_active
+
+- 现象：`spawn-request` 发出去了，但等满 300 帧后 `spawn-result ok=False … bodyguard_follower_not_ready:bot_not_active`。
+- 真因：`BotOwner.UpdateManual()` 要求 `BotState == PreActive && WeaponManager.IsReady` 才进入初始化（`method_10()` 里置 `Active`）；而 `IsReady` 由 `WeaponManager.PreActivate()` → `Selector.TakeMainWeapon()` → `OnWeaponTaken` 链置上。我们接管了 `botSpawner.ActivateBotCallback` 的 continuation，spawner 内部那条没走完，`PreActivate()` 没人调。
+- 0.1.10：新增 `EnsureWeaponPreActivated()`（`PreActive && !IsReady` 时调 `WeaponManager.PreActivate()`；`NonActive` 时 `PostActivate()`）；失败日志扩到 9 项。用户本机 `waitFrames=20/18/2`、`spawn-result ok=True`、3 名保镖全部就位。
+- 0.1.12：兜底改为最小动作 `WeaponManager.Selector.TakeMainWeapon()`（消除 `MainWeaponAuto` 重复键异常），`maxFrameWaits` 300 → 600，等待中每 60 次打 `follower-wait`；忙碌文案改「正在加载装备资源 N%，完成前请稍候」，新增 `IsBusy / LoadProgress / LoadStage`。
+- 安装器与发布：payload 132,503 B；`SENTINEL-MIN-Setup.exe` 3,076,096 B / sha256 `ef3bcd9e…bb7b`；release `min-0.1.12`（id `447154484`）资产 `sm-ef3bcd9e.exe`。
