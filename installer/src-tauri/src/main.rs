@@ -9,7 +9,7 @@ use tauri::Manager;
 
 const PAYLOAD: &[u8] = include_bytes!("../payload/payload.zip");
 const PRODUCT: &str = "SENTINEL MIN";
-const VERSION: &str = "0.1.0";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CLIENT_DIR: &str = "BepInEx/plugins/SENTINEL.Min";
 const SERVER_DIR: &str = "SPT_Runtime/user/mods/SENTINEL.Min.Server";
 const CONFIG_FILE: &str = "BepInEx/config/SENTINEL-Min.json";

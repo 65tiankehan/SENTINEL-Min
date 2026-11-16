@@ -42,15 +42,23 @@ $pdb = Join-Path $repo "bin\Release\SENTINEL.Min.pdb"
 if (Test-Path $pdb) { Copy-Item $pdb $clientDir -Force }
 
 Copy-Item (Join-Path $repo "Server\bin\Release\net10.0\SENTINEL.Min.Server.dll") $serverDir -Force
-@'
-{
-  "name": "sentinel-min-server",
-  "version": "0.1.4",
-  "author": "SENTINEL",
-  "license": "MIT",
-  "description": "SENTINEL MIN server-side: 保镖 profile 生成路由。"
-}
-'@ | Set-Content (Join-Path $serverDir "package.json") -Encoding UTF8
+
+# 版本只认 Shared\BuildInfo.cs 一个真相源：手写过 0.1.4，结果服务端 package.json 一直停在旧号
+$buildInfo = Get-Content (Join-Path $repo "Shared\BuildInfo.cs") -Raw
+$modVersion = [regex]::Match($buildInfo, 'Version\s*=\s*"([0-9.]+)"').Groups[1].Value
+if (-not $modVersion) { throw "读不到 Shared\BuildInfo.cs 的 Version" }
+Write-Host "载荷版本 = $modVersion"
+
+$serverJson = @(
+    '{'
+    '  "name": "sentinel-min-server",'
+    ('  "version": "' + $modVersion + '",')
+    '  "author": "SENTINEL",'
+    '  "license": "MIT",'
+    '  "description": "SENTINEL MIN server-side: 保镖 profile 生成路由。"'
+    '}'
+) -join "`r`n"
+Set-Content (Join-Path $serverDir "package.json") -Value $serverJson -Encoding UTF8
 
 Write-Host "[4/4] 打包 payload.zip"
 Remove-Item $payload -Force -ErrorAction SilentlyContinue
