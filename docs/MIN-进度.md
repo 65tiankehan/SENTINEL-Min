@@ -314,3 +314,15 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - 发布库 `D:\sptEdior\SENTINEL-Min-Dist`：新资产 `sm-3e12fc5c.exe`，README 版本表/资产表/下载地址同步（0.1.8 = 当前，0.1.7 标注已被取代），并修正 0.1.0 资产大小声明（3,064,832 → **3,065,856 B**）。
 - 提交：`SENTINEL-Min` `fe336c6`、`SENTINEL-Min-Dist` `5f1b34e` / `f69ba59`。
 - 待做：`git push` 发布库 + 在 GitHub 建 `min-0.1.8` release 上传该 exe（本地提交不代表已发布）。
+### BigBrain 目录兼容性（2026-11-16）
+
+用户侧可能把 BigBrain 平铺成 `BepInEx\plugins\DrakiaXYZ-BigBrain.dll`，也可能放进
+`plugins\DrakiaXYZ-BigBrain\` 子目录 —— **两种都能认**，因为 `Core\BodyguardAiBridge.cs:14`
+只按程序集名扫 `AppDomain.CurrentDomain.GetAssemblies()`，不看路径。
+
+两点注意：
+
+- 探测**不校验版本**，1.4.x 也会判成可用，随后在 `BodyguardAiBootstrap` 失败，日志表现为
+  `behavior-ai=false`（与 `bigbrain_missing` 不是一回事，排查时别混）；
+- MIN 安装器只往子目录放（`append-payload.ps1` 里 `plugins\DrakiaXYZ-BigBrain`），
+  已有平铺件时会两份并存，BepInEx 跳过重复 GUID，功能正常但日志有 warning。
