@@ -1,6 +1,6 @@
 [package]
 name = "sentinel-min-installer"
-version = "0.1.9"
+version = "0.1.12"
 description = "SENTINEL MIN 安装器"
 authors = ["passionYang"]
 edition = "2021"

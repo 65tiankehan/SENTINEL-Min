@@ -2630,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-min-installer"
-version = "0.1.9"
+version = "0.1.12"
 dependencies = [
  "serde",
  "serde_json",
