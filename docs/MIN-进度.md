@@ -342,3 +342,18 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - 0.1.10：新增 `EnsureWeaponPreActivated()`（`PreActive && !IsReady` 时调 `WeaponManager.PreActivate()`；`NonActive` 时 `PostActivate()`）；失败日志扩到 9 项。用户本机 `waitFrames=20/18/2`、`spawn-result ok=True`、3 名保镖全部就位。
 - 0.1.12：兜底改为最小动作 `WeaponManager.Selector.TakeMainWeapon()`（消除 `MainWeaponAuto` 重复键异常），`maxFrameWaits` 300 → 600，等待中每 60 次打 `follower-wait`；忙碌文案改「正在加载装备资源 N%，完成前请稍候」，新增 `IsBusy / LoadProgress / LoadStage`。
 - 安装器与发布：payload 132,503 B；`SENTINEL-MIN-Setup.exe` 3,076,096 B / sha256 `ef3bcd9e…bb7b`；release `min-0.1.12`（id `447154484`）资产 `sm-ef3bcd9e.exe`。
+### 0.1.13（2026-11-16 夜）
+
+- `BotSpawnEngine`：`botSpawner.ActivateBotCallback(...)` 外包 `try/catch`，即便别人家 mod（实测 MoreBotsAPI 在 `HuntManager.OnBotCreated` 抛 NRE 14 次）在回调里炸了，也继续走 `MarkWorldRegistrationComplete()` 与 `EnsureWeaponPreActivated()`；日志补 `activateThrew=`。
+
+### 0.1.14（2026-11-16 夜）
+
+- 新增 `Core\CompatLedger.cs`：启动扫 `Chainloader.PluginInfos` 收录其它插件（GUID/名称/版本），并用 `Harmony.GetPatchInfo` 扫 6 个热点类型（`BotSpawner`/`BotOwner`/`BotWeaponManager`/`BotsController`/`GameWorld`/`BotCreator`）的 `ActivateBotCallback`/`UpdateManual`/`PreActivate`/`OnActivate`/`Start`/`OnGameStarted`，owner 不含 `sentinel` 即记为外部补丁。
+- 干扰事件（`raid` / `spawn` / `ui`）去重后写事件日志，首条即落一份报告；`compat-latest.txt` 写 `%LOCALAPPDATA%\SkyShieldTrainer\logs\`，含插件清单、热点补丁、干扰事件、怎么读这份文件。
+
+### 0.1.15（2026-11-16 夜）
+
+- 修「面板点不动」：`MinDraw.Mouse` 增加 `ViewOrigin` / `ViewScroll`，滚动区命中坐标不再偏移；开关支持整行点击（`TapRow`）；点空时落 `[MIN] ui-click-miss`。
+- 修日志口径：`RepairEnhanceService` 的 `Apply` 拆成 `ApplyInternal(settings, manual)`，自动 tick 不再被记成「第 N 次按下」。
+- 性能：`MinPanel.Draw()` 只画 `Repaint` 一趟；新增 `Core\MinProfiler.cs`，每 300 样本写 `[perf] update/gui` 行。
+- 安装器 `0.1.15`：`dist\SENTINEL-MIN-Setup.exe` 3,082,240 B / sha256 `b3af5665…f918`；release `min-0.1.15`（id `447239347`）资产 `sm-b3af5665.exe`。
