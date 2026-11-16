@@ -1193,7 +1193,12 @@ namespace SentinelMin.Core
                 $"profile={owner?.ProfileId ?? "missing"} " +
                 $"registrationFrame={registrationFrame} " +
                 $"currentFrame={Time.frameCount} " +
-                $"reason={reason}");
+                $"reason={reason} " +
+                $"botState={(owner == null ? "null" : owner.BotState.ToString())} " +
+                $"weaponReady={(owner != null && owner.WeaponManager != null && owner.WeaponManager.IsReady)} " +
+                $"group={(owner != null && owner.BotsGroup != null)} " +
+                $"botGame={(owner != null && owner.BotsGroup != null && owner.BotsGroup.BotGame != null)} " +
+                $"hands={(owner == null || owner.GetPlayer == null || owner.GetPlayer.HandsController == null ? "null" : owner.GetPlayer.HandsController.GetType().Name)}");
             throw new InvalidOperationException(
                 "bodyguard_follower_not_ready:" +
                 reason);
@@ -1243,11 +1248,46 @@ namespace SentinelMin.Core
                     "[BotSpawn] method_11 已完成 " +
                     $"profile={owner.ProfileId} " +
                     "worldRegistrationCompleted=true");
+                EnsureWeaponPreActivated(owner);
             }
             catch (Exception ex)
             {
                 Log($"[BotSpawn] onActivate 异常: {ex}");
                 throw;
+            }
+        }
+
+        private static void EnsureWeaponPreActivated(BotOwner owner)
+        {
+            try
+            {
+                if (owner == null)
+                {
+                    return;
+                }
+                if (owner.BotState == EBotState.PreActive &&
+                    owner.WeaponManager != null &&
+                    !owner.WeaponManager.IsReady)
+                {
+                    Log(
+                        "[BotSpawn] preactivate-fallback " +
+                        $"profile={owner.ProfileId} " +
+                        $"state={owner.BotState}");
+                    owner.WeaponManager.PreActivate();
+                }
+                if (owner.BotState == EBotState.NonActive)
+                {
+                    Log(
+                        "[BotSpawn] postactivate-fallback " +
+                        $"profile={owner.ProfileId}");
+                    owner.PostActivate();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log(
+                    "[BotSpawn] preactivate-fallback 异常: " +
+                    $"{ex.GetType().Name} {ex.Message}");
             }
         }
 
