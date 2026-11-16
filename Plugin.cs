@@ -31,6 +31,15 @@ namespace SentinelMin
             // 默认 F7：完整版 SENTINEL 的菜单是 F8，两个一起装时不要抢同一个键。
             _toggleKey = Config.Bind("General", "ToggleKey", KeyCode.F7, "开关 MIN 面板的按键");
 
+            try
+            {
+                Core.MinEventLog.Initialize(System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location));
+                Core.MinEventLog.Info("boot", Shared.BuildInfo.Describe() + " · 开关 " + _toggleKey.Value);
+            }
+            catch
+            {
+            }
+
             var settings = Core.MinSettings.Load();
             _panel = new MinPanel(settings);
             Core.BodyguardSpawnService.SetLogger(message => Logger.LogInfo(message));
@@ -39,11 +48,18 @@ namespace SentinelMin
         }
 
         private bool _inRaid;
+        private float _nextEventFlush;
         private float _autoSpawnAt;
 
         private void Update()
         {
             TrackRaid();
+
+            if (Time.realtimeSinceStartup >= _nextEventFlush)
+            {
+                _nextEventFlush = Time.realtimeSinceStartup + 5f;
+                Core.MinEventLog.Flush();
+            }
             Core.RepairEnhanceService.Tick(Core.MinSettings.Current);
             PushSettings();
             TickAutoSpawn();

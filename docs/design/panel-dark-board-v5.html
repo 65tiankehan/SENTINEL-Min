@@ -25,13 +25,18 @@
   .panel{width:392px;border-radius:30px;overflow:hidden;background:rgba(28,28,30,.86);
     border:.5px solid rgba(255,255,255,.10);box-shadow:0 26px 60px rgba(0,0,0,.6), inset 0 .5px 0 rgba(255,255,255,.07)}
   .caption{margin:0 0 10px;font-size:12px;color:var(--label-tertiary);letter-spacing:.4px}
-  .bar{display:flex;align-items:center;gap:10px;padding:18px 20px 14px}
-  .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#f3c977,#c9962f);
-        display:grid;place-items:center;font-size:14px;font-weight:700;color:#3b2a05}
-  .title{font-size:15px;font-weight:600;letter-spacing:.3px}
-  .title small{display:block;font-size:10.5px;font-weight:400;color:var(--label-tertiary);letter-spacing:.5px;margin-top:2px}
-  .bar .sp{flex:1}
-  .ver{font-size:10.5px;color:var(--label-tertiary);letter-spacing:.5px}
+  /* 顶栏：整体居中三段式 —— 徽标+名称 / 副标题·版本 / 分隔发丝线 */
+  .hdr{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 20px 14px}
+  .hdr .brand{display:flex;align-items:center;gap:9px}
+  .mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(160deg,#f3c977,#c9962f);
+        display:grid;place-items:center;font-size:14px;font-weight:700;color:#3b2a05;
+        box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 .5px 0 rgba(255,255,255,.35)}
+  .name{font-size:16px;font-weight:600;letter-spacing:1.8px}
+  .hdr .meta{display:flex;align-items:center;gap:8px;font-size:10.5px;line-height:1;color:var(--label-tertiary);letter-spacing:.5px}
+  .dot{width:2.5px;height:2.5px;border-radius:50%;background:var(--label-tertiary)}
+  .ver{display:inline-flex;align-items:center;padding:3px 8px;line-height:1.1;border-radius:var(--r-pill);
+       background:var(--fill-tertiary);color:var(--label-secondary);font-size:10px;letter-spacing:.4px}
+  .rule{height:.5px;margin:0 20px;background:linear-gradient(90deg,transparent,var(--separator),transparent)}
   .seg{display:flex;gap:2px;margin:0 16px 16px;padding:3px;border-radius:11px;background:var(--fill-tertiary)}
   .seg div{flex:1;text-align:center;font-size:12.5px;padding:7px 0;border-radius:9px;color:var(--label-secondary);font-weight:500}
   .seg .on{background:var(--fill-primary);color:var(--label-primary);box-shadow:0 1px 2px rgba(0,0,0,.35)}
@@ -72,11 +77,11 @@
   <div>
     <p class="caption">① 保镖 —— 主动生成 + 队伍状态</p>
     <div class="panel">
-      <div class="bar">
-        <div class="mark">S</div>
-        <div class="title">SENTINEL MIN<small>SPT 4.1.6 · 本地 PvE</small></div>
-        <div class="sp"></div><div class="ver">v0.1.0</div>
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.0</span></div>
       </div>
+      <div class="rule"></div>
       <div class="seg"><div class="on">保镖</div><div>玩家</div><div>维修</div></div>
 
       <div class="actions">
@@ -109,11 +114,11 @@
   <div>
     <p class="caption">② 玩家 —— 固定医疗物品</p>
     <div class="panel">
-      <div class="bar">
-        <div class="mark">S</div>
-        <div class="title">SENTINEL MIN<small>SPT 4.1.6 · 本地 PvE</small></div>
-        <div class="sp"></div><div class="ver">v0.1.0</div>
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.0</span></div>
       </div>
+      <div class="rule"></div>
       <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div></div>
 
       <div class="actions" style="margin-top:0">
@@ -151,11 +156,11 @@
   <div>
     <p class="caption">③ 维修 —— 装备强化（原版附魔）</p>
     <div class="panel">
-      <div class="bar">
-        <div class="mark">S</div>
-        <div class="title">SENTINEL MIN<small>SPT 4.1.6 · 本地 PvE</small></div>
-        <div class="sp"></div><div class="ver">v0.1.0</div>
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.0</span></div>
       </div>
+      <div class="rule"></div>
       <div class="seg"><div>保镖</div><div>玩家</div><div class="on">维修</div></div>
 
       <div class="actions" style="margin-top:0">

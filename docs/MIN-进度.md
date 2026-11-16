@@ -224,3 +224,28 @@ _menuY = 30f;
 
 MIN 面板改用同一套锚点：右上角、右/上各留 30px，不再居中。
 高度上限随之改为 `virtualH - 60f`（上面 30 + 下面 30），超出则在内容区滚动且不显示滚动条。
+
+### 顶栏改居中三段式（2026-11-16，0.1.4）
+
+旧头部是「徽标+名字靠左、副标题吊在名字下、版本号贴最右」，重心偏左且版本号孤零零。
+
+新头部（`UI\MinPanel.cs` 的 `DrawHeader`，高度 64 → 94）：
+
+```
+           ┌──┐
+           │ S │  SENTINEL MIN        ← 徽标 32 + 名称 16 粗体，整组居中
+           └──┘
+      SPT 4.1.6 · 本地 PvE  ·  v0.1.4   ← 副标题 + 小圆点 + 版本胶囊，整行居中
+      ─────────────────────────────   ← 0.5px 发丝线（两端各留 20）
+```
+
+- `UI\MinDraw.cs` 新增 `Measure(string, int, FontStyle)`：复用共享 `_style` 的 `CalcSize`，居中需要真实文字宽度
+- 品牌行：`nameW = Measure(ProductName, 16, Bold).x`，`brandW = 32 + 9 + nameW`，`brandX = cx - brandW/2`
+- 信息行：`subW + 8 + 3 + 8 + verW` 居中，版本胶囊 `Round(pill, FillTertiary, 7.5)`、内字 `LabelSecondary`
+- 设计稿：`docs\design\panel-dark-board-v5.html` / `.png`
+
+踩坑：按行号切片替换方法体会连签名一起切掉（`CS1031/CS1001`），补签名时又把局部变量插到方法外（`CS0103 panel`）。
+正解＝花括号深度扫描定位起止、整块替换。
+
+闸门：`dotnet build -c Release` 0 警告 / 0 错误；`SENTINEL.Min.dll` 176,640 B；
+安装器 `dist\SENTINEL-MIN-Setup.exe` 3,071,488 B（`tauri.conf.json` 0.1.4、payload.zip 128,776 B）。

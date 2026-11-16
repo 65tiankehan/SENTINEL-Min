@@ -21,6 +21,7 @@ namespace SentinelMin.UI
         private string _lastSnapshot;
         private float _statusFlash;
         private string _statusText = string.Empty;
+        private bool _statusBad;
         private float _scroll;
         private int _scrollTab = -1;
 
@@ -162,20 +163,38 @@ namespace SentinelMin.UI
         // ── 头部 ───────────────────────────────────────────────
         private float DrawHeader(Rect panel, float y)
         {
-            float left = panel.x + 20f;
-            var mark = new Rect(left, y + 16f, 30f, 30f);
-            MinDraw.Round(mark, new Color32(243, 201, 119, 255), 9f);
+            float cx = panel.x + panel.width * 0.5f;
+
+            // 品牌行：徽标 + 名称，整组水平居中
+            float nameW = MinDraw.Measure(Shared.BuildInfo.ProductName, 16, FontStyle.Bold).x;
+            float brandW = 32f + 9f + nameW;
+            float brandX = cx - brandW * 0.5f;
+            var mark = new Rect(brandX, y + 18f, 32f, 32f);
+            MinDraw.Round(mark, new Color32(243, 201, 119, 255), 10f);
             MinDraw.Text(mark, "S", 15, new Color32(59, 42, 5, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-
-            MinDraw.Text(new Rect(left + 40f, y + 13f, 200f, 18f), Shared.BuildInfo.ProductName, 15,
+            MinDraw.Text(new Rect(brandX + 41f, y + 18f, nameW + 2f, 32f), Shared.BuildInfo.ProductName, 16,
                 MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            MinDraw.Text(new Rect(left + 40f, y + 32f, 220f, 14f), Shared.BuildInfo.DisplayLine, 11,
-                MinTheme.LabelTertiary);
 
-            MinDraw.Text(new Rect(panel.x + panel.width - 100f, y + 18f, 80f, 14f), "v" + Shared.BuildInfo.Version,
-                11, MinTheme.LabelTertiary, TextAnchor.MiddleRight);
+            // 信息行：副标题 · 版本胶囊，整行水平居中
+            string ver = "v" + Shared.BuildInfo.Version;
+            float subW = MinDraw.Measure(Shared.BuildInfo.DisplayLine, 10).x;
+            float verW = MinDraw.Measure(ver, 10).x + 14f;
+            const float dotGap = 8f;
+            const float dotSize = 3f;
+            float metaW = subW + dotGap + dotSize + dotGap + verW;
+            float metaX = cx - metaW * 0.5f;
+            float metaY = y + 56f;
+            MinDraw.Text(new Rect(metaX, metaY, subW + 2f, 16f), Shared.BuildInfo.DisplayLine, 10,
+                MinTheme.LabelTertiary, TextAnchor.MiddleLeft);
+            MinDraw.Round(new Rect(metaX + subW + dotGap, metaY + 6.5f, dotSize, dotSize), MinTheme.LabelTertiary, dotSize * 0.5f);
+            var pill = new Rect(metaX + subW + dotGap + dotSize + dotGap, metaY + 0.5f, verW, 15f);
+            MinDraw.Round(pill, MinTheme.FillTertiary, 7.5f);
+            MinDraw.Text(pill, ver, 10, MinTheme.LabelSecondary, TextAnchor.MiddleCenter);
 
-            return y + 64f;
+            // 发丝分割线：两端各留 20，和卡片内边距对齐
+            MinDraw.Line(new Rect(panel.x + 20f, y + 82f, panel.width - 40f, 1f), MinTheme.Separator);
+
+            return y + 94f;
         }
 
         // ── 页签 ───────────────────────────────────────────────
@@ -309,9 +328,49 @@ namespace SentinelMin.UI
             var primary = new Rect(x, y, width - 90f, MinTheme.ActionHeight);
             if (MinDraw.Primary(primary, "立即应用", "对当前身上的装备生效"))
             {
-                int written = Core.RepairEnhanceService.Apply(_settings);
-                Flash(written > 0 ? "已写入 " + written + " 件装备" : "✗ 身上没有可强化的武器或护甲", written <= 0);
-                MinAudio.Play(written > 0 ? MinSound.Primary : MinSound.Error);
+                if (!Core.RepairEnhanceService.InRaidNow)
+                {
+                    // 进图头一两秒 world.MainPlayer 还没赋值，玩家其实已经在局里了，先强刷一次再判。
+                    Core.MinGameState.RefreshLocalPlayer();
+                }
+
+                if (!Core.RepairEnhanceService.InRaidNow)
+                {
+                    // 服务只在战局内写，驻留状态（藏身处/仓库）一个字段都不碰。
+                    Flash("需要进入战局后使用（仓库与藏身处不生效）", true);
+                    MinAudio.Play(MinSound.Error);
+                }
+                else
+                {
+                    int written = Core.RepairEnhanceService.Apply(_settings);
+                    int repaired = Core.RepairEnhanceService.Repaired;
+                    var status = Core.RepairEnhanceService.LastStatus;
+
+                    string hint;
+                    bool bad = false;
+
+                    if (written > 0 && repaired > 0) hint = "已强化 " + written + " 件 · 补满 " + repaired + " 件耐久";
+                    else if (written > 0) hint = "已写入 " + written + " 件装备";
+                    else if (repaired > 0) hint = "已补满 " + repaired + " 件装备耐久";
+                    else if (status == Core.RepairEnhanceService.ApplyStatus.NoEquipment)
+                    {
+                        hint = "读不到装备栏（换图或重进战局后重试）";
+                        bad = true;
+                    }
+                    else if (status == Core.RepairEnhanceService.ApplyStatus.NoPlayer || status == Core.RepairEnhanceService.ApplyStatus.NoWorld)
+                    {
+                        hint = "还没进战局，读不到本机玩家";
+                        bad = true;
+                    }
+                    else
+                    {
+                        // 装备都在、已经满耐久也带着目标附魔：这不是错误。
+                        hint = "已是最佳状态，没有需要补的件";
+                    }
+
+                    Flash(hint, bad);
+                    MinAudio.Play(bad ? MinSound.Error : MinSound.Primary);
+                }
             }
             if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight), "清除强化"))
             {
@@ -436,12 +495,35 @@ namespace SentinelMin.UI
         {
             if (bad && !string.IsNullOrEmpty(text)) text = "✗ " + text;
             _statusText = text;
+            _statusBad = bad;
             _statusFlash = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>
+        /// 失败提示只在当时有意义：进图之后还挂着「还没进战局 / 读不到装备栏」会让人以为功能坏了。
+        /// 所以一旦确认在局内，就把残留的失败提示清掉。
+        /// </summary>
+        private void ClearStaleFailure()
+        {
+            if (!_statusBad || string.IsNullOrEmpty(_statusText))
+            {
+                return;
+            }
+
+            if (!Core.RepairEnhanceService.InRaidNow)
+            {
+                return;
+            }
+
+            _statusBad = false;
+            _statusText = string.Empty;
         }
 
         /// <summary>分组标题右侧文字：动作结果优先，过期回落静态说明（玩家页/维修页没有别的地方显示反馈）。</summary>
         private string PageMeta(string fallback)
         {
+            ClearStaleFailure();
+
             if (!string.IsNullOrEmpty(_statusText) && Time.realtimeSinceStartup - _statusFlash < 3.5f)
             {
                 return _statusText;

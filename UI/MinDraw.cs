@@ -154,6 +154,16 @@ namespace SentinelMin.UI
             GUI.Label(rect, text, _style);
         }
 
+        /// <summary>测量文本尺寸（居中排版用，不绘制）。</summary>
+        public static Vector2 Measure(string text, int size, FontStyle style = FontStyle.Normal)
+        {
+            if (string.IsNullOrEmpty(text)) return Vector2.zero;
+            _style.fontSize = size;
+            _style.fontStyle = style;
+            _style.alignment = TextAnchor.MiddleLeft;
+            return _style.CalcSize(new GUIContent(text));
+        }
+
         // ── 控件 ───────────────────────────────────────────────
         public static bool Switch(Rect rect, bool value)
         {

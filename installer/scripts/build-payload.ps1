@@ -45,7 +45,7 @@ Copy-Item (Join-Path $repo "Server\bin\Release\net10.0\SENTINEL.Min.Server.dll")
 @'
 {
   "name": "sentinel-min-server",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "author": "SENTINEL",
   "license": "MIT",
   "description": "SENTINEL MIN server-side: 保镖 profile 生成路由。"
