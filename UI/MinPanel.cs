@@ -139,9 +139,12 @@ namespace SentinelMin.UI
         }
 
         // ── 高度 ───────────────────────────────────────────────
+        /// <summary>头部高度：DrawHeader 的返回增量，与 ContentHeight 共用，避免两处漂移。</summary>
+        private const float HeaderHeight = 94f;
+
         private static float ContentHeight(int tab)
         {
-            float header = 64f;
+            float header = HeaderHeight;
             float tabs = 50f;
             float actions = 68f;
             float groupTitle = 26f;
@@ -175,26 +178,27 @@ namespace SentinelMin.UI
             MinDraw.Text(new Rect(brandX + 41f, y + 18f, nameW + 2f, 32f), Shared.BuildInfo.ProductName, 16,
                 MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            // 信息行：副标题 · 版本胶囊，整行水平居中
+            // 信息行：副标题 · 版本号，整行水平居中（纯文本绘制：3px 圆点与 15px 胶囊走九宫格贴图会出细线）
             string ver = "v" + Shared.BuildInfo.Version;
+            string sep = "·";
             float subW = MinDraw.Measure(Shared.BuildInfo.DisplayLine, 10).x;
-            float verW = MinDraw.Measure(ver, 10).x + 14f;
-            const float dotGap = 8f;
-            const float dotSize = 3f;
-            float metaW = subW + dotGap + dotSize + dotGap + verW;
+            float sepW = MinDraw.Measure(sep, 10).x;
+            float verW = MinDraw.Measure(ver, 10).x;
+            const float metaGap = 7f;
+            float metaW = subW + metaGap + sepW + metaGap + verW;
             float metaX = cx - metaW * 0.5f;
             float metaY = y + 56f;
             MinDraw.Text(new Rect(metaX, metaY, subW + 2f, 16f), Shared.BuildInfo.DisplayLine, 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleLeft);
-            MinDraw.Round(new Rect(metaX + subW + dotGap, metaY + 6.5f, dotSize, dotSize), MinTheme.LabelTertiary, dotSize * 0.5f);
-            var pill = new Rect(metaX + subW + dotGap + dotSize + dotGap, metaY + 0.5f, verW, 15f);
-            MinDraw.Round(pill, MinTheme.FillTertiary, 7.5f);
-            MinDraw.Text(pill, ver, 10, MinTheme.LabelSecondary, TextAnchor.MiddleCenter);
+            MinDraw.Text(new Rect(metaX + subW + metaGap - 1f, metaY, sepW + 2f, 16f), sep, 10,
+                MinTheme.LabelTertiary, TextAnchor.MiddleLeft);
+            MinDraw.Text(new Rect(metaX + subW + metaGap + sepW + metaGap, metaY, verW + 2f, 16f), ver, 10,
+                MinTheme.LabelSecondary, TextAnchor.MiddleLeft);
 
             // 发丝分割线：两端各留 20，和卡片内边距对齐
             MinDraw.Line(new Rect(panel.x + 20f, y + 82f, panel.width - 40f, 1f), MinTheme.Separator);
 
-            return y + 94f;
+            return y + HeaderHeight;
         }
 
         // ── 页签 ───────────────────────────────────────────────

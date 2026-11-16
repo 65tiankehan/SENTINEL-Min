@@ -265,3 +265,16 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 
 坑：先起了 `cargo build` 后台任务、中途才改 `tauri.conf.json`，第一次产物 Windows 版本资源仍是 0.1.4；
 **改版本必须在 cargo 之前完成**，否则 exe 版本资源与内嵌 ui 会对不上。
+### 顶栏细线伪影与页脚重叠修复（2026-11-16，0.1.6）
+
+放大截图暴露两个问题：
+
+1. 版本号前的 3px 圆点渲染成「双引号」，`v0.1.5` 胶囊上有十字细线
+   → 两者都是 `MinDraw.Round` 的九宫格圆角贴图在极小尺寸下采样到透明边距，接缝透出；
+   **改成纯文本绘制**：`"·"` 分隔 + 版本号用 `LabelSecondary`（更亮）与副标题 `LabelTertiary` 拉层级，不再要底衬。
+2. 页脚 `SPT 4.1.6` / `F7 收起` 压在最后一张卡片上
+   → `DrawHeader` 已从 64 涨到 94，但 `ContentHeight()` 里 `float header = 64f` 没跟着改，`desired` 少算 30px；
+   **改成共用常量** `private const float HeaderHeight = 94f;`，`ContentHeight` 与 `DrawHeader` 都引用它。
+
+版本 `0.1.5 → 0.1.6`；`dotnet build` 0 警告 / 0 错误；安装器 `dist\SENTINEL-MIN-Setup.exe`
+3,071,488 B（`tauri.conf.json` / `ui/index.html` 同步 0.1.6，payload.zip 128,769 B）。
