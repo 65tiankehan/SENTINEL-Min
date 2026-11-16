@@ -25,6 +25,9 @@ namespace SentinelMin.Core
         // 玩家：医疗六样，每样 1~3 个
         public int[] MedCounts = { 2, 1, 2, 1, 2, 1 };
 
+        /// <summary>玩家页「贵重物品」四样：比特币 / 显卡 / 劳力士 / LEDX，各 0~3。</summary>
+        public int[] ValuableCounts = { 1, 1, 1, 1 };
+
         // 维修
         public bool Enhance = true;
         public bool Spread = true;
@@ -100,7 +103,9 @@ namespace SentinelMin.Core
         private MinSettings Normalize()
         {
             if (MedCounts == null || MedCounts.Length != 6) MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
+            if (ValuableCounts == null || ValuableCounts.Length != 4) ValuableCounts = new[] { 1, 1, 1, 1 };
             for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 0, 3);
+            for (int i = 0; i < ValuableCounts.Length; i++) ValuableCounts[i] = Mathf.Clamp(ValuableCounts[i], 0, 3);
             if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
             Tab = Mathf.Clamp(Tab, 0, 2);
@@ -114,6 +119,7 @@ namespace SentinelMin.Core
                 AutoSpawn ? "1" : "0", AutoFire ? "1" : "0", SelfHeal ? "1" : "0", Sound ? "1" : "0",
                 "|", TeamSize, "|",
                 MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
+                ValuableCounts[0], ValuableCounts[1], ValuableCounts[2], ValuableCounts[3], "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
                 Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab);
         }

@@ -150,6 +150,14 @@ namespace SentinelMin.UI
             float groupTitle = 26f;
             float rows = RowCount(tab) * MinTheme.RowHeight + 18f; // +2 卡片描边、+16 卡片下方留白
             float footer = 34f;
+
+            if (tab == 1)
+            {
+                // 玩家页有两组卡片：医疗 6 行 + 贵重 4 行，各带一个组标题
+                groupTitle *= 2f;
+                rows = 6f * MinTheme.RowHeight + 18f + 4f * MinTheme.RowHeight + 18f;
+            }
+
             return header + tabs + actions + groupTitle + rows + footer;
         }
 
@@ -295,13 +303,26 @@ namespace SentinelMin.UI
             var primary = new Rect(x, y, width - 74f, MinTheme.ActionHeight);
             if (MinDraw.Primary(primary, "发放到背包", "只放勾选的，不覆盖已有物品"))
             {
-                bool ok = Core.MedGrantService.Grant(_settings, m => SentinelMinPlugin.Log.LogInfo(m), out string message);
+                var log = new System.Action<string>(m => SentinelMinPlugin.Log.LogInfo(m));
+
+                bool medOk = Core.MedGrantService.Grant(_settings, log, out string medMessage);
+                bool valOk = Core.ValuableGrantService.Grant(_settings, log, out string valMessage);
+
+                int medCount = Core.MedGrantService.LastGranted;
+                int valCount = Core.ValuableGrantService.LastGranted;
+                bool ok = medOk || valOk;
+
+                string message = ok
+                    ? "已发放 " + (medCount + valCount) + " 件（医疗 " + medCount + " · 贵重 " + valCount + "）"
+                    : (medMessage ?? valMessage ?? "没有可发放的物品");
+
                 Flash(message, !ok);
                 MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
             if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight), "全选"))
             {
                 for (int i = 0; i < _settings.MedCounts.Length; i++) _settings.MedCounts[i] = 3;
+                for (int i = 0; i < _settings.ValuableCounts.Length; i++) _settings.ValuableCounts[i] = 3;
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
@@ -318,6 +339,19 @@ namespace SentinelMin.UI
                     case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
                     case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
                     default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
+                }
+            });
+
+            GroupTitle(panel, ref y, "贵重物品", PageMeta("硬通货，换钱 / 升级藏身处"));
+
+            y = Card(panel, y, 4, (row, rowY) =>
+            {
+                switch (row)
+                {
+                    case 0: Pill(panel, rowY, MinTheme.Orange, "币", "实体比特币", "0.2BTC，跳蚤市场硬通货", CountLabels, ref _settings.ValuableCounts[0]); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, "卡", "显卡", "藏身处矿机 / 高价卖出", CountLabels, ref _settings.ValuableCounts[1]); break;
+                    case 2: Pill(panel, rowY, MinTheme.Brown, "表", "劳力士（金表）", "Roler Submariner，稳定高价", CountLabels, ref _settings.ValuableCounts[2]); break;
+                    default: Pill(panel, rowY, MinTheme.Cyan, "仪", "LEDX 皮肤透照仪", "单格价值最高，换钱首选", CountLabels, ref _settings.ValuableCounts[3]); break;
                 }
             });
 
