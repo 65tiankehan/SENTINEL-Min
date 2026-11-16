@@ -326,3 +326,12 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
   `behavior-ai=false`（与 `bigbrain_missing` 不是一回事，排查时别混）；
 - MIN 安装器只往子目录放（`append-payload.ps1` 里 `plugins\DrakiaXYZ-BigBrain`），
   已有平铺件时会两份并存，BepInEx 跳过重复 GUID，功能正常但日志有 warning。
+## 0.1.9（2026-11-16）
+
+玩家实战反馈三条：BigBrain 提示误报、按钮"点不动"、保镖生成静默失败。
+
+- **生成链路补 0.16 路径**：`BodyguardSpawnService` 新增策略 2b —— 扫 `IBotGame` 实现者（4.1.6 是 `EFT.LocalGame`，`GameWorld` 不实现该接口）经接口映射取 `BotsController`；日志 `botscontroller-resolve via=ibotgame <Type>`。
+- **auto-spawn 重试**：失败后每 3 秒重试、最多 8 次；`_autoSpawnTries` 进图清零。
+- **失败提示 3.5 秒 → 8 秒**：`MinPanel` 两处 `_statusBad ? 8f : 3.5f`。
+- **安装器 BigBrain 检测放宽**：`has_bigbrain_anywhere()` 从 `BepInEx/plugins` 递归三层按文件名找 `DrakiaXYZ-BigBrain.dll`，不再写死 `DrakiaXYZ-BigBrain/` 子目录。
+- 产物：dll 180,736 B；`installer\dist\SENTINEL-MIN-Setup.exe` 3,075,072 B，sha256 `A6EA78EC6CBC8ACB1E29C2FDCB7628ABF17B4C8F981080FEA4BC473AFC122208`。

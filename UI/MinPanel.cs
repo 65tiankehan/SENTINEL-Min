@@ -568,7 +568,7 @@ namespace SentinelMin.UI
         {
             ClearStaleFailure();
 
-            if (!string.IsNullOrEmpty(_statusText) && Time.realtimeSinceStartup - _statusFlash < 3.5f)
+            if (!string.IsNullOrEmpty(_statusText) && Time.realtimeSinceStartup - _statusFlash < (_statusBad ? 8f : 3.5f))
             {
                 return _statusText;
             }
@@ -578,7 +578,7 @@ namespace SentinelMin.UI
         private string StatusText()
         {
             if (string.IsNullOrEmpty(_statusText)) return Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
-            return Time.realtimeSinceStartup - _statusFlash < 3.5f ? _statusText : Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
+            return Time.realtimeSinceStartup - _statusFlash < (_statusBad ? 8f : 3.5f) ? _statusText : Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
         }
 
         private static void DrawFooter(Rect panel, float y)

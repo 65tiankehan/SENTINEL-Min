@@ -73,13 +73,47 @@ fn normalize_root(input: &str) -> PathBuf {
     PathBuf::from(trimmed)
 }
 
+/// BigBrain 的放置方式有好几种（子目录、平铺 dll、目录名带版本号），
+/// 只要 `plugins` 下一层能翻到 `DrakiaXYZ-BigBrain.dll` 就算有。
+/// 运行期我们是按程序集名找的，所以这里也必须宽松，否则会出现
+/// 「装好了 BigBrain、安装器却提示没检测到」的误报。
+fn has_bigbrain_anywhere(root: &Path) -> bool {
+    let plugins = root.join("BepInEx/plugins");
+    if !plugins.is_dir() {
+        return false;
+    }
+    let mut stack = vec![plugins];
+    let mut depth_left = 3;
+    while let Some(dir) = stack.pop() {
+        if depth_left == 0 {
+            continue;
+        }
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.eq_ignore_ascii_case("DrakiaXYZ-BigBrain.dll"))
+                    .unwrap_or(false)
+                {
+                    return true;
+                }
+            } else if path.is_dir() {
+                stack.push(path);
+            }
+        }
+        depth_left -= 1;
+    }
+    false
+}
+
 fn check(root: &Path) -> Detection {
     let has_game = root.join("EscapeFromTarkov.exe").is_file();
     let has_bepinex = root.join("BepInEx").is_dir();
     let has_server_root = root.join("SPT_Runtime/user/mods").is_dir() || root.join("user/mods").is_dir();
-    let has_bigbrain = root
-        .join("BepInEx/plugins/DrakiaXYZ-BigBrain/DrakiaXYZ-BigBrain.dll")
-        .is_file();
+    let has_bigbrain = has_bigbrain_anywhere(root);
     let installed = root.join(CLIENT_DIR).join("SENTINEL.Min.dll").is_file();
 
     let mut missing = Vec::new();

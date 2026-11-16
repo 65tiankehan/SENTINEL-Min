@@ -263,6 +263,42 @@ namespace SentinelMin.Core
                 Log("[Min] botscontroller-botowner-failed " + ex.Message);
             }
 
+            // 策略 2b：任何实现了 IBotGame 的对象（4.1.6 里是 EFT.LocalGame）。GameWorld 并不实现
+            // 这个接口，所以下面策略 3 在 4.1.6 上必然落空；这里按接口映射取 BotsController，
+            // 开局还没有任何 BotOwner 时也能拿到（玩家日志里 botscontroller-resolve failed 就是这条）。
+            try
+            {
+                Type botGameType = Type.GetType("EFT.IBotGame, Assembly-CSharp");
+                if (botGameType != null && controllerType != null)
+                {
+                    UnityEngine.Object[] everything =
+                        Resources.FindObjectsOfTypeAll(typeof(UnityEngine.Object));
+                    for (int i = 0; i < everything.Length; i++)
+                    {
+                        UnityEngine.Object candidate = everything[i];
+                        if (candidate == null) continue;
+                        Type candidateType = candidate.GetType();
+                        if (!botGameType.IsAssignableFrom(candidateType)) continue;
+
+                        InterfaceMapping map = candidateType.GetInterfaceMap(botGameType);
+                        for (int j = 0; j < map.InterfaceMethods.Length; j++)
+                        {
+                            if (map.InterfaceMethods[j].ReturnType != controllerType) continue;
+                            object value = map.TargetMethods[j].Invoke(candidate, null);
+                            if (value != null)
+                            {
+                                Log("[Min] botscontroller-resolve via=ibotgame " + candidateType.Name);
+                                return value;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("[Min] botscontroller-ibotgame-failed " + ex.Message);
+            }
+
             // 策略 3：GameWorld 实现了 IBotGame，显式接口实现要经 interface map 取
             try
             {

@@ -50,6 +50,7 @@ namespace SentinelMin
         private bool _inRaid;
         private float _nextEventFlush;
         private float _autoSpawnAt;
+        private int _autoSpawnTries;
 
         private void Update()
         {
@@ -93,6 +94,7 @@ namespace SentinelMin
                     Core.BodyguardSpawnService.Initialize(message => Logger.LogInfo(message));
                     // 自动生成留 4 秒：等世界与 BotSpawner 就绪，避免开局那次必然失败。
                     _autoSpawnAt = Core.MinSettings.Current.AutoSpawn ? Time.time + 4f : 0f;
+                    _autoSpawnTries = 0;
                 }
                 else
                 {
@@ -124,6 +126,13 @@ namespace SentinelMin
             string message;
             bool ok = Core.BodyguardSpawnService.SpawnUpTo(Core.MinSettings.Current.TeamSize, out message);
             Logger.LogInfo("[Min] auto-spawn ok=" + ok + " " + message);
+            // BotSpawner 在世界完全起来之前解析不到（玩家日志 1205 行就是这种情况），
+            // 失败后每 3 秒再试，最多 8 次（约 24 秒），不无限刷日志。
+            if (!ok && _inRaid && _autoSpawnTries < 8)
+            {
+                _autoSpawnTries++;
+                _autoSpawnAt = Time.time + 3f;
+            }
         }
 
         private void OnGUI()
