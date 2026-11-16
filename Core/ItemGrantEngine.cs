@@ -100,7 +100,10 @@ namespace SentinelMin.Core
 
                 if (wanted.Count == 0)
                 {
-                    message = "没有可发放的物品（勾选为 0 或模板缺失）";
+                    int selected = 0;
+                    for (int i = 0; i < counts.Length; i++) selected += Mathf.Clamp(counts[i], 0, MaxPerKind);
+                    log?.Invoke("[Min] " + tag + "-skip reason=no-selection 勾选合计=" + selected);
+                    message = "先在右边选 ×1 ~ ×3 再点发放";
                     return false;
                 }
 
@@ -161,6 +164,10 @@ namespace SentinelMin.Core
             catch (Exception ex)
             {
                 log?.Invoke("[Min] " + tag + "-resolve-failed " + ex.Message);
+            }
+            finally
+            {
+                _resolving = false;
             }
         }
 

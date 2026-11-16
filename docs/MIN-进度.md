@@ -296,3 +296,13 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 `tag` 决定日志前缀（`med-*` / `val-*`）。面板顶部「发放到背包」两组一起发，
 提示写成「已发放 N 件（医疗 A · 贵重 B）」；「全选」两组都拉到 ×3；
 `ContentHeight(1)` 单独按两组卡片算，避免页脚再被压住。
+### 贵重物品发不出来：`_resolving` 没复位（2026-11-16，0.1.8）
+
+点「发放到背包」时先跑医疗、再跑贵重，而 `ItemGrantEngine.ResolveTemplates` 的重入护栏
+`_resolving` 只置 true、没有 finally 复位 → 贵重那一步整段被跳过，
+日志里只有 `med-resolve` 和成串的 `val-missing`，一件也发不出来。
+
+- `try/catch` 补 `finally { _resolving = false; }`；
+- 一件没勾时落 `[Min] <tag>-skip reason=no-selection 勾选合计=N`；
+- 两组合计为 0 时面板给红字「先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）」——
+  `×0` 就是最左那档 0 件，之前一路点最左边会攒出「十行全 0」。

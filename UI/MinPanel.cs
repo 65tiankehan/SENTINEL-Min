@@ -312,9 +312,15 @@ namespace SentinelMin.UI
                 int valCount = Core.ValuableGrantService.LastGranted;
                 bool ok = medOk || valOk;
 
+                int selectedTotal = 0;
+                for (int i = 0; i < _settings.MedCounts.Length; i++) selectedTotal += _settings.MedCounts[i];
+                for (int i = 0; i < _settings.ValuableCounts.Length; i++) selectedTotal += _settings.ValuableCounts[i];
+
                 string message = ok
                     ? "已发放 " + (medCount + valCount) + " 件（医疗 " + medCount + " · 贵重 " + valCount + "）"
-                    : (medMessage ?? valMessage ?? "没有可发放的物品");
+                    : selectedTotal <= 0
+                        ? "先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）"
+                        : (medMessage ?? valMessage ?? "没有可发放的物品，看日志 min.log");
 
                 Flash(message, !ok);
                 MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
