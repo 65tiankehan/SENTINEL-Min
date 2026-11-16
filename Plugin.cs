@@ -35,6 +35,7 @@ namespace SentinelMin
             {
                 Core.MinEventLog.Initialize(System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location));
                 Core.MinEventLog.Info("boot", Shared.BuildInfo.Describe() + " · 开关 " + _toggleKey.Value);
+            Core.CompatLedger.Initialize(System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location));
             }
             catch
             {
@@ -51,10 +52,19 @@ namespace SentinelMin
         private float _nextEventFlush;
         private float _autoSpawnAt;
         private int _autoSpawnTries;
+        private bool _compatReported;
 
         private void Update()
         {
+            Core.MinProfiler.BeginUpdate();
             TrackRaid();
+
+            // 报告等插件全部加载完再写：Awake 阶段 Chainloader.PluginInfos 还可能不全。
+            if (!_compatReported && Time.frameCount > 5)
+            {
+                _compatReported = true;
+                Core.CompatLedger.WriteReport("session");
+            }
 
             if (Time.realtimeSinceStartup >= _nextEventFlush)
             {
@@ -78,6 +88,8 @@ namespace SentinelMin
                 _panel.Visible = false;
                 _panel.Flush();
             }
+
+            Core.MinProfiler.EndUpdate();
         }
 
         /// <summary>进图时初始化行为 AI，退图时清缓存；顺便把生成结果打到日志里。</summary>
@@ -89,6 +101,7 @@ namespace SentinelMin
                 _inRaid = inRaid;
                 if (inRaid)
                 {
+                    Core.CompatLedger.Note("raid", "enter " + Shared.BuildInfo.Version);
                     Core.BodyguardDoors.Reset();
                     Core.BotSpawnEngine.ResetBundleCache();
                     Core.BodyguardSpawnService.Initialize(message => Logger.LogInfo(message));
@@ -147,6 +160,26 @@ namespace SentinelMin
                 Log.LogWarning("[MIN] 面板绘制失败: " + ex);
                 _panel.Visible = false;
                 _panel.Flush();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            try
+            {
+                Core.CompatLedger.WriteReport("shutdown");
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                Core.MinEventLog.Flush();
+                Core.MinEventLog.Shutdown();
+            }
+            catch
+            {
             }
         }
     }

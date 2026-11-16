@@ -1226,6 +1226,7 @@ namespace SentinelMin.Core
                 $"group={(owner != null && owner.BotsGroup != null)} " +
                 $"botGame={(owner != null && owner.BotsGroup != null && owner.BotsGroup.BotGame != null)} " +
                 $"hands={(owner == null || owner.GetPlayer == null || owner.GetPlayer.HandsController == null ? "null" : owner.GetPlayer.HandsController.GetType().Name)}");
+            CompatLedger.Note("spawn", "follower-not-ready " + reason);
             throw new InvalidOperationException(
                 "bodyguard_follower_not_ready:" +
                 reason);
@@ -1249,32 +1250,53 @@ namespace SentinelMin.Core
                 Log(
                     $"[BotSpawn] onActivate 触发: " +
                     $"profile={owner.ProfileId}");
-                botSpawner.ActivateBotCallback(
-                    owner,
-                    botsData,
-                    spawned =>
-                    {
-                        context.TryConfirmWorldEntry(
-                            spawned);
-                        Log(
-                            "[BotSpawn] method_11 回调: " +
-                            "bot 已放入世界 " +
-                            $"profile={spawned.ProfileId}");
-
-                        if (context.AsAlly)
+                bool activateThrew = false;
+                try
+                {
+                    botSpawner.ActivateBotCallback(
+                        owner,
+                        botsData,
+                        spawned =>
                         {
-                            MakeAlly(
-                                spawned,
-                                localPlayer);
-                        }
-                    },
-                    context.ShouldInitializeGroup,
-                    stopWatch);
+                            context.TryConfirmWorldEntry(
+                                spawned);
+                            Log(
+                                "[BotSpawn] method_11 回调: " +
+                                "bot 已放入世界 " +
+                                $"profile={spawned.ProfileId}");
+
+                            if (context.AsAlly)
+                            {
+                                MakeAlly(
+                                    spawned,
+                                    localPlayer);
+                            }
+                        },
+                        context.ShouldInitializeGroup,
+                        stopWatch);
+                }
+                catch (Exception ex)
+                {
+                    // 别的 mod 可能在 ActivateBotCallback 的链上抛（例如
+                    // MoreBotsAPI 的 HuntManager.OnBotCreated 会 NRE）。
+                    // 不能让它把我们的后续兜底一起带走：
+                    // 记录后继续，由 EnsureWeaponPreActivated 自己把
+                    // PreActive -> Active 那一步接上。
+                    activateThrew = true;
+                    Log(
+                        "[BotSpawn] activate-callback-threw " +
+                        $"profile={owner.ProfileId} " +
+                        $"type={ex.GetType().Name} " +
+                        $"msg={ex.Message}（已忽略，继续兜底）");
+                    CompatLedger.Note("spawn", "activate-callback-threw " + ex.GetType().Name);
+                }
+
                 context.MarkWorldRegistrationComplete();
                 Log(
                     "[BotSpawn] method_11 已完成 " +
                     $"profile={owner.ProfileId} " +
-                    "worldRegistrationCompleted=true");
+                    $"worldRegistrationCompleted=true " +
+                    $"activateThrew={activateThrew}");
                 EnsureWeaponPreActivated(owner);
             }
             catch (Exception ex)
@@ -1309,6 +1331,7 @@ namespace SentinelMin.Core
                     }
                     catch (Exception takeEx)
                     {
+                        CompatLedger.Note("spawn", "preactivate-takemain-threw " + takeEx.GetType().Name);
                         Log(
                             "[BotSpawn] preactivate-takemain 异常: " +
                             $"{takeEx.GetType().Name} " +

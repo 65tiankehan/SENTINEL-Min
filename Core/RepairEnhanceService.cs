@@ -135,11 +135,16 @@ namespace SentinelMin.Core
             if (now < _nextApply) return;
             _nextApply = now + 2f;
 
-            Apply(settings);
+            ApplyInternal(settings, false);
         }
 
         /// <summary>把当前设置写到玩家身上所有武器、护甲、插板。</summary>
         public static int Apply(MinSettings settings)
+        {
+            return ApplyInternal(settings, true);
+        }
+
+        private static int ApplyInternal(MinSettings settings, bool manual)
         {
             int applied = 0;
             int repaired = 0;
@@ -148,8 +153,13 @@ namespace SentinelMin.Core
 
             try
             {
-                _pressCount++;
-                MinEventLog.Info("press", "第 " + _pressCount + " 次按下立即应用 · inRaid=" + InRaidNow);
+                // 只有真按下才计数：Tick 每 2 秒也会进来一次，之前把它也算成「第 N 次按下」，
+                // 玩家日志里 994 次「按下」其实全是自动 tick，误导过排查。
+                if (manual)
+                {
+                    _pressCount++;
+                    MinEventLog.Info("press", "第 " + _pressCount + " 次按下立即应用 · inRaid=" + InRaidNow);
+                }
 
                 if (settings == null)
                 {

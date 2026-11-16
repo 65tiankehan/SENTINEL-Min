@@ -34,9 +34,29 @@ namespace SentinelMin.UI
         public void Draw()
         {
             if (!Visible) return;
+
+            // IMGUI 每帧至少两趟（Layout + Repaint）。这里全是立即模式的 GUI.* 调用，
+            // 不依赖 GUILayout，所以只画 Repaint 那一趟就够，输入事件照样处理。
+            if (Event.current != null &&
+                Event.current.type != EventType.Repaint &&
+                Event.current.type != EventType.MouseDown &&
+                Event.current.type != EventType.MouseUp &&
+                Event.current.type != EventType.ScrollWheel)
+            {
+                return;
+            }
+
             MinDraw.Init();
             if (!MinDraw.Ready) return;
             MinAudio.Configure(_settings.Sound, 0.55f);
+
+            bool clicking = Event.current != null && Event.current.type == EventType.MouseDown;
+            if (clicking)
+            {
+                MinDraw.HitSomething = false;
+                MinDraw.ViewOrigin = Vector2.zero;
+                MinDraw.ViewScroll = Vector2.zero;
+            }
 
             float scale = Mathf.Clamp(Screen.height / 1080f, 0.85f, 1.75f);
             Matrix4x4 previous = GUI.matrix;
@@ -44,6 +64,7 @@ namespace SentinelMin.UI
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             MinDraw.Scale = scale;
 
+            Core.MinProfiler.BeginGui();
             try
             {
                 float virtualW = Screen.width / scale;
@@ -102,8 +123,12 @@ namespace SentinelMin.UI
                     var scrollPos = new Vector2(0f, Mathf.Clamp(_scroll, 0f, bodyContent - bodyView));
                     scrollPos = GUI.BeginScrollView(view, scrollPos, content, false, false);
                     _scroll = scrollPos.y;
+                    MinDraw.ViewOrigin = new Vector2(view.x, view.y);
+                    MinDraw.ViewScroll = scrollPos;
                     DrawBody(new Rect(0f, 0f, rect.width, bodyContent), 0f);
                     GUI.EndScrollView();
+                    MinDraw.ViewOrigin = Vector2.zero;
+                    MinDraw.ViewScroll = Vector2.zero;
                     GUI.skin.scrollView = savedScrollView;
                 }
                 else
@@ -114,12 +139,45 @@ namespace SentinelMin.UI
                 }
 
                 DrawFooter(rect, rect.y + height - footerHeight);
+
+                if (clicking && !MinDraw.HitSomething)
+                {
+                    LogClickMiss(rect, scale);
+                }
             }
             finally
             {
                 GUI.matrix = previous;
                 MinDraw.Scale = previousScale;
                 PersistIfChanged();
+                Core.MinProfiler.EndGui();
+            }
+        }
+
+        /// <summary>
+        /// 点了面板但没有任何控件命中时记一条（诊断「点不动」用）。每帧只可能触发一次，
+        /// 且只有真正的 MouseDown 才会进来，量很小。
+        /// </summary>
+        private void LogClickMiss(Rect panel, float scale)
+        {
+            try
+            {
+                Vector2 raw = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+                Core.CompatLedger.Note(
+                    "ui",
+                    "click-miss raw=" + raw.x.ToString("0") + "," + raw.y.ToString("0") +
+                    " scale=" + scale.ToString("0.00") +
+                    " panel=" + panel.x.ToString("0") + "," + panel.y.ToString("0") +
+                    " tab=" + _settings.Tab);
+                SentinelMinPlugin.Log.LogWarning(
+                    "[MIN] ui-click-miss raw=" + raw.x.ToString("0") + "," + raw.y.ToString("0") +
+                    " scale=" + scale.ToString("0.00") +
+                    " panel=" + panel.x.ToString("0") + "," + panel.y.ToString("0") +
+                    "," + panel.width.ToString("0") + "x" + panel.height.ToString("0") +
+                    " tab=" + _settings.Tab);
+            }
+            catch
+            {
             }
         }
 
@@ -493,6 +551,8 @@ namespace SentinelMin.UI
                 MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             MinDraw.Text(new Rect(x + 54f, y + 30f, width - 130f, 14f), hint, 10,
                 MinTheme.LabelSecondary);
+
+            value = MinDraw.TapRow(new Rect(x, y, width, MinTheme.RowHeight), value);
 
             var swRect = new Rect(x + width - 60f, y + 15f, MinTheme.SwitchWidth, MinTheme.SwitchHeight);
             bool before = value;

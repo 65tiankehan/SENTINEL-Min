@@ -23,12 +23,26 @@ namespace SentinelMin.UI
         /// </summary>
         public static float Scale = 1f;
 
+        /// <summary>
+        /// 当前滚动视图左上角的虚拟坐标。内容在 ScrollView 里是按「内容坐标」画的，
+        /// 而 Event.current.mousePosition 是屏幕像素，必须减视图原点、加滚动量才对得上。
+        /// 不在滚动区时为 (0,0)。
+        /// </summary>
+        public static Vector2 ViewOrigin;
+
+        /// <summary>当前滚动视图的滚动量（像素，虚拟坐标）。</summary>
+        public static Vector2 ViewScroll;
+
+        /// <summary>本帧的 MouseDown 是否被某个控件吃掉了（用于诊断「点了没反应」）。</summary>
+        public static bool HitSomething;
+
         private static Vector2 Mouse
         {
             get
             {
                 Vector2 p = Event.current != null ? Event.current.mousePosition : Vector2.zero;
-                return Scale > 0.001f ? p / Scale : p;
+                if (Scale > 0.001f) p /= Scale;
+                return p - ViewOrigin + ViewScroll;
             }
         }
 
@@ -174,6 +188,22 @@ namespace SentinelMin.UI
             if (Event.current.type == EventType.MouseDown && rect.Contains(Mouse))
             {
                 Event.current.Use();
+                HitSomething = true;
+                return !value;
+            }
+            return value;
+        }
+
+        /// <summary>
+        /// 整行点击：开关类行（图标 + 标题 + 副标题）点哪都算，
+        /// 避免小尺寸开关在非 1080p / 高 DPI 下点不中。返回新值。
+        /// </summary>
+        public static bool TapRow(Rect row, bool value)
+        {
+            if (Event.current.type == EventType.MouseDown && row.Contains(Mouse))
+            {
+                Event.current.Use();
+                HitSomething = true;
                 return !value;
             }
             return value;
@@ -195,6 +225,7 @@ namespace SentinelMin.UI
                 if (Event.current.type == EventType.MouseDown && itemRect.Contains(Mouse))
                 {
                     Event.current.Use();
+                    HitSomething = true;
                     selected = i;
                 }
 
@@ -221,6 +252,7 @@ namespace SentinelMin.UI
                 if (Event.current.type == EventType.MouseDown && itemRect.Contains(Mouse))
                 {
                     Event.current.Use();
+                    HitSomething = true;
                     selected = i;
                 }
                 if (on) Round(itemRect, MinTheme.FillPrimary, 7f);
@@ -265,6 +297,7 @@ namespace SentinelMin.UI
             if (Event.current.type == EventType.MouseDown && rect.Contains(Mouse))
             {
                 Event.current.Use();
+                HitSomething = true;
                 return true;
             }
             return false;
