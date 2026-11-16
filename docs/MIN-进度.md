@@ -249,3 +249,19 @@ MIN 面板改用同一套锚点：右上角、右/上各留 30px，不再居中�
 
 闸门：`dotnet build -c Release` 0 警告 / 0 错误；`SENTINEL.Min.dll` 176,640 B；
 安装器 `dist\SENTINEL-MIN-Setup.exe` 3,071,488 B（`tauri.conf.json` 0.1.4、payload.zip 128,776 B）。
+### 面板改右上角常驻，与免费版同坐标（2026-11-16，0.1.5）
+
+用户要求：「F7 这个菜单在右上角，坐标，和免费一样」。
+
+- `UI\MinTheme.cs` 新增 `public const float PanelMargin = 24f;`（对齐免费 `UiTheme.PanelMargin`）
+- `UI\MinPanel.cs`：面板 rect 从「屏幕正中」改成 `(virtualW - PanelWidth - PanelMargin, PanelMargin)`；
+  高度上限 `virtualH - 96` → `virtualH - MinTheme.PanelMargin * 2f`
+- 去掉原来的全屏压暗 `Color(0,0,0,0.34f)`（免费版没有这层，只留面板自身三层投影 + 描边）
+
+MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右边缘对齐。
+
+版本 `0.1.4 → 0.1.5`；`dotnet build` 0 警告 / 0 错误；`SENTINEL.Min.dll` 176,640 B；
+安装器 `dist\SENTINEL-MIN-Setup.exe` 3,071,488 B（`tauri.conf.json` 与 `ui/index.html` 同步 0.1.5，payload.zip 128,794 B）。
+
+坑：先起了 `cargo build` 后台任务、中途才改 `tauri.conf.json`，第一次产物 Windows 版本资源仍是 0.1.4；
+**改版本必须在 cargo 之前完成**，否则 exe 版本资源与内嵌 ui 会对不上。

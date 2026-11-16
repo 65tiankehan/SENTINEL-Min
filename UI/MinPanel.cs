@@ -51,16 +51,16 @@ namespace SentinelMin.UI
 
                 // 内容超过屏幕时不再硬撑（会溢出到面板外），改成限高 + 内容区滚动。
                 float desired = ContentHeight(_settings.Tab);
-                float maxHeight = virtualH - 96f;
+                float maxHeight = virtualH - MinTheme.PanelMargin * 2f;
                 float height = Mathf.Min(desired, maxHeight);
                 var rect = new Rect(
-                    Mathf.Round((virtualW - PanelWidth) * 0.5f),
-                    Mathf.Round((virtualH - height) * 0.5f),
+                    Mathf.Round(virtualW - PanelWidth - MinTheme.PanelMargin),
+                    Mathf.Round(MinTheme.PanelMargin),
                     PanelWidth,
                     height);
 
                 // 遮罩 + 投影：和完整版 F8 面板一致，先把世界压暗，再给面板铺三层渐隐阴影。
-                MinDraw.Rect(new Rect(0f, 0f, virtualW, virtualH), new Color(0f, 0f, 0f, 0.34f));
+                // 面板改成右上角常驻后不再压暗整屏（要和免费版 F9 面板一个观感）：只留面板自己的投影。
                 for (int layer = 3; layer >= 1; layer--)
                 {
                     float grow = layer * 6f;

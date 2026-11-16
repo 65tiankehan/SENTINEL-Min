@@ -16,6 +16,7 @@ namespace SentinelMin.UI
 
         // ── 尺寸 ────────────────────────────────────────────────
         public const float PanelWidth = 392f;
+        public const float PanelMargin = 24f;
         public const float PanelRadius = 30f;
         public const float CardRadius = 22f;
         public const float RowRadius = 14f;
