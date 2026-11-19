@@ -275,9 +275,9 @@ namespace SentinelMin.UI
             }
             else
             {
-                Text(new Rect(rect.x, rect.y + rect.height * 0.30f, rect.width, 18f), title, 14, Color.white,
+                Text(new Rect(rect.x, rect.y + 8f, rect.width, 20f), title, 14, Color.white,
                     TextAnchor.MiddleCenter, FontStyle.Bold);
-                Text(new Rect(rect.x, rect.y + rect.height * 0.58f, rect.width, 14f), hint, 10,
+                Text(new Rect(rect.x, rect.y + 32f, rect.width, 14f), hint, 10,
                     MinTheme.Alpha(Color.white, 0.72f), TextAnchor.MiddleCenter);
             }
 

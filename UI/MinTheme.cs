@@ -23,7 +23,7 @@ namespace SentinelMin.UI
         public const float PadPanel = 14f;
         public const float PadRow = 14f;
         public const float RowHeight = 58f;
-        public const float ActionHeight = 52f;
+        public const float ActionHeight = 56f;
         public const float SegHeight = 34f;
         public const float SwitchWidth = 46f;
         public const float SwitchHeight = 28f;

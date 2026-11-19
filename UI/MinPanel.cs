@@ -218,7 +218,7 @@ namespace SentinelMin.UI
         {
             float header = HeaderHeight;
             float tabs = 50f;
-            float actions = 68f;
+            float actions = MinTheme.ActionHeight + 16f;
             float groupTitle = 26f;
             float rows = RowCount(tab) * MinTheme.RowHeight + 18f; // +2 卡片描边、+16 卡片下方留白
             float footer = 34f;
@@ -233,7 +233,7 @@ namespace SentinelMin.UI
             // 设置页的语言行是「标题 + 四段」，比普通行高 14px
             if (tab == 3)
             {
-                rows += 14f;
+                rows += LanguageRowExtra;
             }
 
             return header + tabs + actions + groupTitle + rows + footer;
@@ -251,7 +251,7 @@ namespace SentinelMin.UI
         }
 
         /// <summary>设置页语言行额外占用的高度（标题 + 四段分段放不进 58px）。</summary>
-        private const float LanguageRowExtra = 14f;
+        private const float LanguageRowExtra = 18f;
 
         // ── 头部 ───────────────────────────────────────────────
         private float DrawHeader(Rect panel, float y)
@@ -791,7 +791,7 @@ namespace SentinelMin.UI
                 L("语言", "Language", "言語", "Язык"), 13, MinTheme.LabelPrimary,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            var rect = new Rect(x + 54f, y + 31f, width - 68f, 22f);
+            var rect = new Rect(x + 54f, y + 31f, width - 68f, 28f);
             int picked = MinDraw.Segment(rect, MinText.LanguageNames,
                 Mathf.Clamp(_settings.Lang, 0, MinText.LanguageCount - 1), 11);
             if (picked != _settings.Lang)

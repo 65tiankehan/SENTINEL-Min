@@ -379,3 +379,17 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
   `dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `31B2E665B66C78AEBBB90D788DF2FA1D39AF3E3484AEDB355F03D77B74FBD973`（sha8 `31b2e665`）。
   exe 内 ASCII `0.1.16` 出现 1 次、`0.1.15` 出现 0 次 —— 版本字面量确实跟着换掉了。
 - release 尚未上传（等真机按 F7 目检过四语面板再发）。
+### 0.1.16 视觉微调：主按钮两行间隙 / 语言行分段高度（2026-11-19 15:05）
+
+- 现象（用户真机截图）：设置页语言行「四段」扁扁的、高度不够；蓝色主按钮标题与副标题贴在一起，中间没有间隙。
+- 根因①：`MinDraw.Primary` 用相对位置排版（`rect.height * 0.30f` 与 `0.58f`），`ActionHeight = 52` 时两行中心只差 14.6px，
+  而标题框 18px、副标题框 14px —— 两行实际是压着的。改成绝对坐标：标题 `y + 8f`（框 20px，中心 18）、副标题 `y + 32f`（框 14px，中心 39），
+  中心间距 21px，配合 `MinTheme.ActionHeight` 52 → **56**。
+- 根因②：语言行分段用的是写死的 `22f` 高，比页签分段（34px）矮一大截，四段又只有 296px 宽，视觉上就成了一条扁线。改成 **28f**，
+  语言行让位 `LanguageRowExtra` 14 → **18**（卡片高度与 `ContentHeight` 两处都吃这个常量）。
+- 顺带修：`ContentHeight` 的动作区高度原来写死 `68f`，与绘制侧 `y += ActionHeight + 16f` 会随常量变化而错位，改成
+  `MinTheme.ActionHeight + 16f`（56 + 16 = 72），否则内容比卡片高 4px、白白多出一个滚动区。
+- 产物：`SENTINEL.Min.dll` 208,896 B / sha8 **BA2A75A0**，已重新部署到 `E:\EFT\BepInEx\plugins\SENTINEL.Min\`（与仓库产物一致）。
+- 安装器重出：`payload.zip` 145,485 B，`dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `20F858B1…`（sha8 `20f858b1`）；
+  exe 内嵌 zip 与 `payload.zip` 逐字节一致、内嵌 `SENTINEL.Min.dll` = BA2A75A0。
+- 设计稿同步：`panel-dark-board-v7.html/.png`（主按钮副标题 `margin-top` 2 → 6px、语言分段 `padding` 5 → 8px、版本字面量 → 0.1.16）。
