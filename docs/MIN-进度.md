@@ -393,3 +393,7 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - 安装器重出：`payload.zip` 145,485 B，`dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `20F858B1…`（sha8 `20f858b1`）；
   exe 内嵌 zip 与 `payload.zip` 逐字节一致、内嵌 `SENTINEL.Min.dll` = BA2A75A0。
 - 设计稿同步：`panel-dark-board-v7.html/.png`（主按钮副标题 `margin-top` 2 → 6px、语言分段 `padding` 5 → 8px、版本字面量 → 0.1.16）。
+- 追加修：安装器首帧占位符 `installer\ui\index.html:90` 还写着 `v0.1.15`（JS 会用 `product_info.version` 覆盖，
+  但首帧会闪一下旧号、右键看源码也是旧的），改成 0.1.16 后重出 exe：
+  `dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `75F207DC21CCC9342B4A18EB529C0704BF322BA4BD2BCBDAB4EE7B271B2D6BE0`，
+  内嵌 zip 与 `payload.zip`（145,485 B / sha8 `900F555F`）逐字节一致，exe 内 ASCII `0.1.16`×1 / `0.1.15`×0。
