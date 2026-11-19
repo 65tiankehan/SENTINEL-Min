@@ -372,4 +372,10 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - **俄语页签取短词**：`Отряд / Предметы / Ремонт / Настройки`；`Телохранители` 在 86px 段宽会被裁。俄语主按钮标题只留 `Вызвать N`（整句会折行）。
 - **诊断日志默认关闭**：`LogClickMiss` 加 `Diagnostics` 门控，只有设置页打开才写 `min.log`，普通玩家日志不再加噪。
 - **设计稿**：`docs\design\panel-dark-board-v7.html` + `panel-dark-board-v7.png`（日语保镖页 / 俄语保镖页 / 日语设置页 / 俄语设置页）。
-- 产物：`bin\Release\SENTINEL.Min.dll` 208,896 B（`--no-incremental` 重建，0 警告 0 错误）。安装器与 release 尚未重出（等这版面板在真机确认后再打 0.1.16 安装器）。
+- 产物：`bin\Release\SENTINEL.Min.dll` 208,896 B / `SENTINEL.Min.pdb` 69,000 B / `SENTINEL.Min.Server.dll` 29,184 B（客户端与服务端均 0 警告 0 错误）。
+- 部署（2026-11-19 14:57，`E:\EFT`）：插件装到 `BepInEx\plugins\SENTINEL.Min\`（dll sha8 `BC354DE0`、pdb sha8 `EA21FCEA`），
+  服务端装到 `SPT_Runtime\user\mods\SENTINEL.Min.Server\`（dll sha8 `4C6C3F35`，`package.json` 版本 0.1.16），三份产物部署后与仓库产物逐字节一致。
+- 安装器 0.1.16：`Cargo.toml` / `tauri.conf.json` 版本同步 `0.1.16`；`payload.zip` 145,513 B（内嵌 dll 与仓库产物 sha256 相同）；
+  `dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `31B2E665B66C78AEBBB90D788DF2FA1D39AF3E3484AEDB355F03D77B74FBD973`（sha8 `31b2e665`）。
+  exe 内 ASCII `0.1.16` 出现 1 次、`0.1.15` 出现 0 次 —— 版本字面量确实跟着换掉了。
+- release 尚未上传（等真机按 F7 目检过四语面板再发）。
