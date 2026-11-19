@@ -357,3 +357,19 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 - 修日志口径：`RepairEnhanceService` 的 `Apply` 拆成 `ApplyInternal(settings, manual)`，自动 tick 不再被记成「第 N 次按下」。
 - 性能：`MinPanel.Draw()` 只画 `Repaint` 一趟；新增 `Core\MinProfiler.cs`，每 300 样本写 `[perf] update/gui` 行。
 - 安装器 `0.1.15`：`dist\SENTINEL-MIN-Setup.exe` 3,082,240 B / sha256 `b3af5665…f918`；release `min-0.1.15`（id `447239347`）资产 `sm-b3af5665.exe`。
+### 0.1.16（2026-11-19）四页签 + 四语
+
+- **新增设置页**：页签 3 个 → 4 个（保镖 / 玩家 / 维修 / 设置）。设置页承载「语言 / 面板音效 / 诊断日志」+「恢复默认 / 关闭」；
+  `面板音效` 从保镖页挪过来（保镖页回到 4 行纯功能项）。`Tab` 持久化范围随之放宽到 0..3，`MinSettings.Normalize()` 同步夹取。
+- **语言从 1 种到 4 种**：新增 `UI\MinText.cs`，`Lang` 取 0 中文 / 1 English / 2 日本語 / 3 Русский，随 `SENTINEL-Min.json` 的 `Lang` 落盘、切完立刻重绘。
+  文案不从 key 表取，而是调用点写 `L(中, EN, 日, RU)` 四参：漏翻一眼能看见，也不会出现「key 拼错静默空串」；日/俄缺省回落英文。
+  语言行显示各语言母语名（中文 / English / 日本語 / Русский），切错语言也找得回来。
+- **语言行改布局**：两语时是「标题 + 行尾 pill」，四语塞进行尾只剩 20px 标题区，改成「标题一栏在上、四段分段铺满下一行」，
+  设置页卡片因此比常规卡片高 14px（`ExtraRowsHeight()` 与 `ContentHeight()` 两处同步）。
+- **按行宽上限压文案**：`MinDraw.Text` 是单行裁剪（`wordWrap=false`），而可用宽度只有三档 —— 开关行副标题 206px（≈40 西文/20 汉字）、
+  分段行副标题 126~132px（≈25 西文/12 汉字）、保镖页主按钮副标题 208px。四语文案逐条按上限压过一遍，
+  顺手把 v0.1.15 就存在的英文溢出（`Surgery for you or squad, blacked limbs`、`Stamina, pain relief, anti-fatigue` 等）一起收短了。
+- **俄语页签取短词**：`Отряд / Предметы / Ремонт / Настройки`；`Телохранители` 在 86px 段宽会被裁。俄语主按钮标题只留 `Вызвать N`（整句会折行）。
+- **诊断日志默认关闭**：`LogClickMiss` 加 `Diagnostics` 门控，只有设置页打开才写 `min.log`，普通玩家日志不再加噪。
+- **设计稿**：`docs\design\panel-dark-board-v7.html` + `panel-dark-board-v7.png`（日语保镖页 / 俄语保镖页 / 日语设置页 / 俄语设置页）。
+- 产物：`bin\Release\SENTINEL.Min.dll` 208,896 B（`--no-incremental` 重建，0 警告 0 错误）。安装器与 release 尚未重出（等这版面板在真机确认后再打 0.1.16 安装器）。

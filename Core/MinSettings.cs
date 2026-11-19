@@ -45,6 +45,12 @@ namespace SentinelMin.Core
         // 界面
         public int Tab;
 
+        /// <summary>面板语言：0 = 简体中文，1 = English，2 = 日本語，3 = Русский。</summary>
+        public int Lang;
+
+        /// <summary>写 UI 诊断日志（点击未命中、页签切换等），排查「点不动」时才需要。</summary>
+        public bool Diagnostics;
+
         /// <summary>当前这份设置（全局只有一份，服务类要读档位时用）。</summary>
         [JsonIgnore] public static MinSettings Current { get; private set; }
 
@@ -108,7 +114,9 @@ namespace SentinelMin.Core
             for (int i = 0; i < ValuableCounts.Length; i++) ValuableCounts[i] = Mathf.Clamp(ValuableCounts[i], 0, 3);
             if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
-            Tab = Mathf.Clamp(Tab, 0, 2);
+            Tab = Mathf.Clamp(Tab, 0, 3);
+            // 0 中文 / 1 English / 2 日本語 / 3 Русский（Core 不反向依赖 UI，所以这里写字面量）
+            Lang = Mathf.Clamp(Lang, 0, 3);
             return this;
         }
 
@@ -121,7 +129,8 @@ namespace SentinelMin.Core
                 MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
                 ValuableCounts[0], ValuableCounts[1], ValuableCounts[2], ValuableCounts[3], "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
-                Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab);
+                Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab,
+                "|", Lang, Diagnostics ? "1" : "0");
         }
     }
 }

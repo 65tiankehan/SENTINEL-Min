@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SENTINEL MIN · 暗色面板设计稿 v7（四页签 · 四语）</title>
+<style>
+  :root{
+    --red:#ff453a; --orange:#ff9f0a; --green:#30d158; --blue:#0a84ff;
+    --indigo:#5e5ce6; --cyan:#64d2ff; --brown:#ac8e68;
+    --label-primary:#ffffff;
+    --label-secondary:rgba(235,235,245,.6);
+    --label-tertiary:rgba(235,235,245,.3);
+    --fill-primary:rgba(120,120,128,.36);
+    --fill-secondary:rgba(120,120,128,.32);
+    --fill-tertiary:rgba(118,118,128,.24);
+    --separator:rgba(84,84,88,.65);
+    --font:'SF Pro Display','SF Pro',-apple-system,'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;
+    /* 日/俄字符在 Windows 上靠 YaHei 兜底，与面板里 CreateDynamicFontFromOSFont 的顺序一致 */
+    --font-cjk:'Microsoft YaHei UI','Microsoft YaHei','Yu Gothic UI',var(--font);
+    --r-card:22px; --r-pill:999px;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{margin:0;padding:44px 40px 60px;background:#0a0a0b;color:var(--label-primary);font-family:var(--font)}
+  h1{font-size:20px;font-weight:600;letter-spacing:.2px;margin:0 0 4px}
+  .sub{font-size:13px;color:var(--label-secondary);margin:0 0 8px}
+  .note{font-size:12px;color:var(--label-tertiary);margin:0 0 30px;line-height:1.7;max-width:1560px}
+  .note b{color:var(--label-secondary);font-weight:600}
+  .board{display:flex;gap:30px;align-items:flex-start;flex-wrap:wrap}
+  .panel{width:392px;border-radius:30px;overflow:hidden;background:rgba(28,28,30,.86);
+    border:.5px solid rgba(255,255,255,.10);box-shadow:0 26px 60px rgba(0,0,0,.6), inset 0 .5px 0 rgba(255,255,255,.07);
+    font-family:var(--font-cjk)}
+  .caption{margin:0 0 10px;font-size:12px;color:var(--label-tertiary);letter-spacing:.4px}
+  .hdr{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 20px 14px}
+  .hdr .brand{display:flex;align-items:center;gap:9px}
+  .mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(160deg,#f3c977,#c9962f);
+        display:grid;place-items:center;font-size:14px;font-weight:700;color:#3b2a05;
+        box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 .5px 0 rgba(255,255,255,.35)}
+  .name{font-size:16px;font-weight:600;letter-spacing:1.8px}
+  .hdr .meta{display:flex;align-items:center;gap:8px;font-size:10.5px;line-height:1;color:var(--label-tertiary);letter-spacing:.5px}
+  .dot{width:2.5px;height:2.5px;border-radius:50%;background:var(--label-tertiary)}
+  .ver{color:var(--label-secondary);font-size:10px;letter-spacing:.4px}
+  .rule{height:.5px;margin:0 20px;background:linear-gradient(90deg,transparent,var(--separator),transparent)}
+  .seg{display:flex;gap:2px;margin:0 16px 16px;padding:3px;border-radius:11px;background:var(--fill-tertiary)}
+  .seg div{flex:1;text-align:center;font-size:11px;padding:7px 0;border-radius:9px;color:var(--label-secondary);font-weight:500;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg .on{background:var(--fill-primary);color:var(--label-primary);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .gh{display:flex;align-items:baseline;gap:8px;padding:2px 22px 7px}
+  .gh b{font-size:12px;font-weight:600;color:var(--label-secondary);letter-spacing:.3px}
+  .gh .meta{margin-left:auto;font-size:11px;color:var(--label-tertiary)}
+  .card{margin:0 14px 16px;border-radius:var(--r-card);background:rgba(44,44,46,.62);
+        border:.5px solid rgba(255,255,255,.06);overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:.5px solid var(--separator)}
+  .row:last-child{border-bottom:none}
+  .row.duo{align-items:flex-start;padding:12px 14px 11px}
+  .row.duo .ic{margin-top:1px}
+  .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}
+  .t{flex:1;min-width:0}
+  .t b{display:block;font-size:13.5px;font-weight:500;letter-spacing:.1px}
+  .t span{display:block;font-size:11px;color:var(--label-secondary);margin-top:2px;line-height:1.35}
+  .sw{width:46px;height:28px;border-radius:var(--r-pill);background:var(--fill-secondary);position:relative;flex:0 0 auto}
+  .sw i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .sw.on{background:var(--green)} .sw.on i{left:20px}
+  .mini{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--fill-tertiary);flex:0 0 auto}
+  .mini div{font-size:11px;padding:5px 9px;border-radius:7px;color:var(--label-secondary)}
+  .mini .on{background:var(--fill-primary);color:var(--label-primary)}
+  /* 语言行：标题在上、四段铺在下（四语塞进行尾会把标题挤成细缝，所以改布局） */
+  .langs{display:flex;gap:2px;margin-top:7px;padding:2px;border-radius:8px;background:var(--fill-tertiary)}
+  .langs div{flex:1;text-align:center;font-size:11px;padding:5px 0;border-radius:6px;color:var(--label-secondary);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .langs .on{background:var(--fill-primary);color:var(--label-primary);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .actions{display:flex;gap:8px;margin:0 14px 16px}
+  .btn{flex:1;border-radius:14px;padding:13px 10px;text-align:center;font-size:14px;font-weight:600;letter-spacing:.2px}
+  .btn.primary{background:linear-gradient(180deg,#0a84ff,#0a6fd8);color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.28)}
+  .btn.ghost{background:var(--fill-tertiary);color:var(--label-primary)}
+  .btn small{display:block;font-size:10px;font-weight:400;opacity:.7;margin-top:2px}
+  .btn.tiny{flex:0 0 auto;padding:9px 14px;font-size:12.5px;font-weight:500}
+  .foot{display:flex;padding:12px 20px 16px;font-size:10.5px;color:var(--label-tertiary);letter-spacing:.3px}
+  .foot .r{margin-left:auto}
+</style>
+</head>
+<body>
+<h1>SENTINEL MIN · 暗色面板设计稿 v7</h1>
+<p class="sub">四页签：保镖 / 玩家 / 维修 / 设置 · <b style="color:#fff">四语：中文 / English / 日本語 / Русский</b> · 布局与 v6 完全一致，只换语言</p>
+<p class="note">
+  v7 相对 v6 的改动：① 语言从 2 种扩到 <b>4 种</b>（新增 日本語 / Русский），语言行仍是设置页第一行；
+  ② 语言行从「标题 + 行尾 pill」改成 <b>标题一行、四段分段铺满下一行</b> —— 四段塞进行尾只剩 20px 标题区，必挤；
+  ③ 四种语言各用母语写自己的名字（中文 / English / 日本語 / Русский），切错语言也找得回来；
+  ④ 页签字号统一 11px（只有中文用 12px），俄语页签取短词 <code>Отряд / Предметы / Ремонт / Настройки</code>，
+  <code>Телохранители</code> 在 86px 段宽会被截；
+  ⑤ 日/俄文案缺项时回落英文，不会出现空标签（<code>MinText.T(中, EN, 日, RU)</code> 的 ja/ru 可省）。
+</p>
+
+<div class="board">
+
+  <!-- ① 保镖 · 日本語 -->
+  <div>
+    <p class="caption">① ボディガード（日本語）—— 主按钮 + 小隊 4 行</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · ローカル PvE</span><span class="dot"></span><span class="ver">v0.1.15</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div class="on">ボディガード</div><div>アイテム</div><div>修理</div><div>設定</div></div>
+
+      <div class="actions">
+        <div class="btn primary">ボディガードを3名生成<small>自分の隣の空き枠に出現</small></div>
+        <div class="btn ghost tiny">集合</div>
+        <div class="btn ghost tiny">解散</div>
+      </div>
+
+      <div class="gh"><b>小隊</b><span class="meta">3 / 3 配置完了</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(10,132,255,.16);color:var(--blue)">自</div>
+          <div class="t"><b>レイド開始時に自動生成</b><span>開始時は自動、手動も可</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">隊</div>
+          <div class="t"><b>隊列に追従</b><span>V字3枠、遅れは自動で戻す</span></div>
+          <div class="mini"><div class="on">3</div><div>2</div><div>1</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">射</div>
+          <div class="t"><b>自動射撃</b><span>見たら撃つ。射線は先に横移動</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,69,58,.16);color:var(--red)">治</div>
+          <div class="t"><b>自己治療</b><span>包帯・手術・注射を自分で</span></div>
+          <div class="sw on"><i></i></div></div>
+      </div>
+
+      <div class="foot"><span>SPT 4.1.6</span><span class="r">F7 で閉じる</span></div>
+    </div>
+  </div>
+
+  <!-- ② Отряд · Русский -->
+  <div>
+    <p class="caption">② Отряд（Русский）—— тот же макет, другой язык</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · Локальный PvE</span><span class="dot"></span><span class="ver">v0.1.15</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div class="on">Отряд</div><div>Предметы</div><div>Ремонт</div><div>Настройки</div></div>
+
+      <div class="actions">
+        <div class="btn primary">Вызвать 3<small>Появятся в свободных слотах рядом</small></div>
+        <div class="btn ghost tiny">Сбор</div>
+        <div class="btn ghost tiny">Отпустить</div>
+      </div>
+
+      <div class="gh"><b>Отряд</b><span class="meta">3 / 3 на месте</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(10,132,255,.16);color:var(--blue)">А</div>
+          <div class="t"><b>Авто-вызов при старте рейда</b><span>Авто на старте; кнопка тоже</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">С</div>
+          <div class="t"><b>Строй и следование</b><span>V-слоты, авто-возврат</span></div>
+          <div class="mini"><div class="on">3</div><div>2</div><div>1</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">О</div>
+          <div class="t"><b>Авто-огонь</b><span>Стреляют, сходят с линии</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,69,58,.16);color:var(--red)">Л</div>
+          <div class="t"><b>Само-лечение</b><span>Бинты, операция, уколы</span></div>
+          <div class="sw on"><i></i></div></div>
+      </div>
+
+      <div class="foot"><span>SPT 4.1.6</span><span class="r">F7 — скрыть</span></div>
+    </div>
+  </div>
+
+  <!-- ③ 設定 · 日本語 -->
+  <div>
+    <p class="caption">③ 設定（日本語）—— 言語行改成「標題在上、四段在下」</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · ローカル PvE</span><span class="dot"></span><span class="ver">v0.1.15</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>ボディガード</div><div>アイテム</div><div>修理</div><div class="on">設定</div></div>
+
+      <div class="actions">
+        <div class="btn primary">初期設定に戻す<small>機能のみ初期化。言語とタブは保持</small></div>
+        <div class="btn ghost tiny">閉じる</div>
+      </div>
+
+      <div class="gh"><b>表示</b><span class="meta">v0.1.15・即時反映</span></div>
+      <div class="card">
+        <div class="row duo"><div class="ic" style="background:rgba(10,132,255,.16);color:var(--blue)">言</div>
+          <div class="t"><b>言語</b>
+            <div class="langs"><div>中文</div><div>English</div><div class="on">日本語</div><div>Русский</div></div>
+          </div></div>
+        <div class="row"><div class="ic" style="background:rgba(100,210,255,.16);color:var(--cyan)">音</div>
+          <div class="t"><b>パネル効果音</b><span>iOS風の軽いクリック音、パネル連動</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">診</div>
+          <div class="t"><b>診断ログ</b><span>クリック外れを min.log へ</span></div>
+          <div class="sw"><i></i></div></div>
+      </div>
+
+      <div class="foot"><span>SPT 4.1.6</span><span class="r">F7 で閉じる</span></div>
+    </div>
+  </div>
+
+  <!-- ④ Настройки · Русский -->
+  <div>
+    <p class="caption">④ Настройки（Русский）—— 四段语言行在俄语下也不挤</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">S</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · Локальный PvE</span><span class="dot"></span><span class="ver">v0.1.15</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>Отряд</div><div>Предметы</div><div>Ремонт</div><div class="on">Настройки</div></div>
+
+      <div class="actions">
+        <div class="btn primary">Сбросить настройки<small>Только параметры; язык и вкладка сохраняются</small></div>
+        <div class="btn ghost tiny">Закрыть</div>
+      </div>
+
+      <div class="gh"><b>Интерфейс</b><span class="meta">v0.1.15 · сразу</span></div>
+      <div class="card">
+        <div class="row duo"><div class="ic" style="background:rgba(10,132,255,.16);color:var(--blue)">Яз</div>
+          <div class="t"><b>Язык</b>
+            <div class="langs"><div>中文</div><div>English</div><div>日本語</div><div class="on">Русский</div></div>
+          </div></div>
+        <div class="row"><div class="ic" style="background:rgba(100,210,255,.16);color:var(--cyan)">Зв</div>
+          <div class="t"><b>Звуки панели</b><span>Лёгкий клик в стиле iOS 26</span></div>
+          <div class="sw on"><i></i></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">Лог</div>
+          <div class="t"><b>Диагностический лог</b><span>Промахи кликов → min.log</span></div>
+          <div class="sw"><i></i></div></div>
+      </div>
+
+      <div class="foot"><span>SPT 4.1.6</span><span class="r">F7 — скрыть</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

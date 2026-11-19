@@ -3,17 +3,19 @@ using UnityEngine;
 namespace SentinelMin.UI
 {
     /// <summary>
-    /// MIN 面板（M0/M1 壳）：三个页签 · 保镖 / 玩家 / 维修。
-    /// 视觉参照 `docs/design/panel-dark-board-v5.html`；此时只有控件与本地状态，尚未接功能。
+    /// MIN 面板：四个页签 · 保镖 / 玩家 / 维修 / 设置。
+    /// 视觉参照 `docs/design/panel-dark-board-v7.html`（四页签 + 中 / 英 / 日 / 俄切换）；
+    /// 文案全部走 <see cref="MinText"/>，语言存在 `SENTINEL-Min.json` 的 <c>Lang</c>。
+    ///
+    /// 字号与行宽是硬约束，写文案前先量一遍：
+    ///   · 开关行副标题可用宽度 = 卡片内宽 336 - 130 = 206px，10px 字号 ≈ 40 个西文字符 / 20 个汉字；
+    ///   · 分段行（Pill）副标题 = 336 - 段宽 - 90，三/四段时只剩 126 ~ 132px ≈ 25 西文 / 12 汉字；
+    ///   · 主按钮副标题 = 按钮宽 - 20，最窄的保镖页主按钮 ≈ 188px ≈ 37 西文字符。
+    /// 超了不会自动换行（单行裁剪），所以四语文案都按上面这三条上限压过一遍。
     /// </summary>
     internal sealed class MinPanel
     {
         private const float PanelWidth = MinTheme.PanelWidth;
-
-        private static readonly string[] Tabs = { "保镖", "玩家", "维修" };
-        private static readonly string[] TeamLabels = { "3 人", "2 人", "1 人" };
-        private static readonly string[] GradeLabels = { "普通", "精良", "极致" };
-        private static readonly string[] CountLabels = { "×0", "×1", "×2", "×3" };
 
         public bool Visible;
 
@@ -29,11 +31,21 @@ namespace SentinelMin.UI
         {
             _settings = settings ?? new Core.MinSettings();
             _lastSnapshot = _settings.Snapshot();
+            MinText.Lang = _settings.Lang;
+        }
+
+        /// <summary>四语取词简写：顺序固定为 中 / EN / 日 / RU。</summary>
+        private static string L(string zh, string en, string ja, string ru)
+        {
+            return MinText.T(zh, en, ja, ru);
         }
 
         public void Draw()
         {
             if (!Visible) return;
+
+            // 语言在别的途径被改（改 json / 将来别的入口）也要跟上，所以每帧同步一次。
+            MinText.Lang = _settings.Lang;
 
             // IMGUI 每帧至少两趟（Layout + Repaint）。这里全是立即模式的 GUI.* 调用，
             // 不依赖 GUILayout，所以只画 Repaint 那一趟就够，输入事件照样处理。
@@ -80,8 +92,7 @@ namespace SentinelMin.UI
                     PanelWidth,
                     height);
 
-                // 遮罩 + 投影：和完整版 F8 面板一致，先把世界压暗，再给面板铺三层渐隐阴影。
-                // 面板改成右上角常驻后不再压暗整屏（要和免费版 F9 面板一个观感）：只留面板自己的投影。
+                // 投影：面板右上角常驻，不压暗世界，只留面板自己三层渐隐阴影。
                 for (int layer = 3; layer >= 1; layer--)
                 {
                     float grow = layer * 6f;
@@ -156,10 +167,13 @@ namespace SentinelMin.UI
 
         /// <summary>
         /// 点了面板但没有任何控件命中时记一条（诊断「点不动」用）。每帧只可能触发一次，
-        /// 且只有真正的 MouseDown 才会进来，量很小。
+        /// 且只有真正的 MouseDown 才会进来，量很小 —— 但默认仍然关着，只有设置页里的
+        /// 「诊断日志」打开才写，免得给普通玩家的日志加噪。
         /// </summary>
         private void LogClickMiss(Rect panel, float scale)
         {
+            if (!_settings.Diagnostics) return;
+
             try
             {
                 Vector2 raw = Event.current != null ? Event.current.mousePosition : Vector2.zero;
@@ -197,7 +211,7 @@ namespace SentinelMin.UI
         }
 
         // ── 高度 ───────────────────────────────────────────────
-        /// <summary>头部高度：DrawHeader 的返回增量，与 ContentHeight 共用，避免两处漂移。</summary>
+        /// <summary>头部高度：与 ContentHeight 共用，避免两处漂移。</summary>
         private const float HeaderHeight = 94f;
 
         private static float ContentHeight(int tab)
@@ -216,6 +230,12 @@ namespace SentinelMin.UI
                 rows = 6f * MinTheme.RowHeight + 18f + 4f * MinTheme.RowHeight + 18f;
             }
 
+            // 设置页的语言行是「标题 + 四段」，比普通行高 14px
+            if (tab == 3)
+            {
+                rows += 14f;
+            }
+
             return header + tabs + actions + groupTitle + rows + footer;
         }
 
@@ -223,11 +243,15 @@ namespace SentinelMin.UI
         {
             switch (tab)
             {
-                case 0: return 5;
+                case 0: return 4;
                 case 1: return 6;
+                case 3: return 3;
                 default: return 8;
             }
         }
+
+        /// <summary>设置页语言行额外占用的高度（标题 + 四段分段放不进 58px）。</summary>
+        private const float LanguageRowExtra = 14f;
 
         // ── 头部 ───────────────────────────────────────────────
         private float DrawHeader(Rect panel, float y)
@@ -246,15 +270,16 @@ namespace SentinelMin.UI
 
             // 信息行：副标题 · 版本号，整行水平居中（纯文本绘制：3px 圆点与 15px 胶囊走九宫格贴图会出细线）
             string ver = "v" + Shared.BuildInfo.Version;
+            string sub = MinText.Meta();
             string sep = "·";
-            float subW = MinDraw.Measure(Shared.BuildInfo.DisplayLine, 10).x;
+            float subW = MinDraw.Measure(sub, 10).x;
             float sepW = MinDraw.Measure(sep, 10).x;
             float verW = MinDraw.Measure(ver, 10).x;
             const float metaGap = 7f;
             float metaW = subW + metaGap + sepW + metaGap + verW;
             float metaX = cx - metaW * 0.5f;
             float metaY = y + 56f;
-            MinDraw.Text(new Rect(metaX, metaY, subW + 2f, 16f), Shared.BuildInfo.DisplayLine, 10,
+            MinDraw.Text(new Rect(metaX, metaY, subW + 2f, 16f), sub, 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleLeft);
             MinDraw.Text(new Rect(metaX + subW + metaGap - 1f, metaY, sepW + 2f, 16f), sep, 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleLeft);
@@ -271,7 +296,9 @@ namespace SentinelMin.UI
         private float DrawTabs(Rect panel, float y)
         {
             var rect = new Rect(panel.x + 16f, y, panel.width - 32f, MinTheme.SegHeight);
-            int next = MinDraw.Segment(rect, Tabs, _settings.Tab);
+            // 中文 12px 最舒服；其余语言普遍更长，统一降到 11px（俄语「Настройки」也不会挤）。
+            int fontSize = MinText.Lang == 0 ? 12 : 11;
+            int next = MinDraw.Segment(rect, MinText.Tabs(), _settings.Tab, fontSize);
             if (next != _settings.Tab)
             {
                 _settings.Tab = next;
@@ -288,7 +315,8 @@ namespace SentinelMin.UI
             {
                 case 0: return DrawBodyguard(panel, y);
                 case 1: return DrawPlayer(panel, y);
-                default: return DrawRepair(panel, y);
+                case 2: return DrawRepair(panel, y);
+                default: return DrawSettings(panel, y);
             }
         }
 
@@ -299,53 +327,103 @@ namespace SentinelMin.UI
 
             // 主按钮组：生成 / 集结 / 解散
             var primary = new Rect(x, y, width - 128f, MinTheme.ActionHeight);
-            string spawnLabel = "生成 " + _settings.TeamSize + " 名保镖";
-            if (MinDraw.Primary(primary, spawnLabel, "点击后在你身边空位落地"))
+            string spawnLabel;
+            switch (MinText.Lang)
+            {
+                case 1:
+                    spawnLabel = "Deploy " + _settings.TeamSize + (_settings.TeamSize == 1 ? " bodyguard" : " bodyguards");
+                    break;
+                case 2:
+                    spawnLabel = "ボディガードを" + _settings.TeamSize + "名生成";
+                    break;
+                case 3:
+                    // 俄语「Вызвать 3 телохранителей」在 208px 宽的主按钮里会折行，标题只留动词 + 数字
+                    spawnLabel = "Вызвать " + _settings.TeamSize;
+                    break;
+                default:
+                    spawnLabel = "生成 " + _settings.TeamSize + " 名保镖";
+                    break;
+            }
+
+            if (MinDraw.Primary(primary, spawnLabel,
+                    L("点击后在你身边空位落地", "Spawns into free slots beside you",
+                        "自分の隣の空き枠に出現", "Появятся в свободных слотах рядом")))
             {
                 string message;
                 bool ok = Core.BodyguardSpawnService.SpawnUpTo(_settings.TeamSize, out message);
-                Flash(message, !ok);
+                Flash(ok
+                    ? MinText.Lang == 0
+                        ? message
+                        : L("", "Deployed — squad " + Core.BodyguardSpawnService.FollowerCount(),
+                            "生成しました — 現在 " + Core.BodyguardSpawnService.FollowerCount() + " 名",
+                            "Вызваны — отряд " + Core.BodyguardSpawnService.FollowerCount())
+                    : L(message, "Deploy failed — see min.log",
+                        "生成に失敗しました（min.log 参照）", "Вызов не удался — см. min.log"), !ok);
                 MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
-            if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight), "集结"))
+            if (MinDraw.Ghost(new Rect(x + width - 122f, y, 58f, MinTheme.ActionHeight),
+                    L("集结", "Regroup", "集合", "Сбор")))
             {
                 bool ok = Core.BodyguardSpawnService.Regroup(out string message);
-                Flash(message, !ok);
+                Flash(ok
+                        ? L(message, "Squad regrouped", "集合しました", "Отряд собран")
+                        : L(message, "Regroup failed — see min.log",
+                            "集合に失敗しました（min.log 参照）", "Сбор не удался — см. min.log"), !ok);
                 MinAudio.Play(MinSound.Tap);
             }
-            if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight), "解散"))
+            if (MinDraw.Ghost(new Rect(x + width - 60f, y, 60f, MinTheme.ActionHeight),
+                    L("解散", "Dismiss", "解散", "Отпустить")))
             {
                 bool ok = Core.BodyguardSpawnService.Dismiss(out string message);
-                Flash(message, !ok);
+                Flash(ok
+                        ? L(message, "Squad dismissed", "解散しました", "Отряд распущен")
+                        : L(message, "Dismiss failed — see min.log",
+                            "解散に失敗しました（min.log 参照）", "Не удалось распустить — см. min.log"), !ok);
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
-            // 队伍分组
-            GroupTitle(panel, ref y, "队伍", StatusText());
+            GroupTitle(panel, ref y, L("队伍", "Squad", "小隊", "Отряд"), StatusText());
             y = Card(panel, y, RowCount(0), (row, rowY) =>
             {
                 switch (row)
                 {
                     case 0:
-                        Toggle(panel, rowY, MinTheme.Blue, "自", "随战局自动生成", "进图就不用管；手动生成按钮始终可用",
+                        Toggle(panel, rowY, MinTheme.Blue, L("自", "A", "自", "А"),
+                            L("随战局自动生成", "Auto-deploy on raid start",
+                                "レイド開始時に自動生成", "Авто-вызов при старте рейда"),
+                            L("进图就不用管；手动生成按钮始终可用",
+                                "Auto at raid start; button too",
+                                "開始時は自動、手動も可",
+                                "Авто на старте; кнопка тоже"),
                             ref _settings.AutoSpawn);
                         break;
                     case 1:
-                        Pill(panel, rowY, MinTheme.Green, "队", "跟随编队", "V 字三槽位，掉队自动补位",
-                            TeamLabels, ref _settings.TeamSize, 1, true);
+                        Pill(panel, rowY, MinTheme.Green, L("队", "F", "隊", "С"),
+                            L("跟随编队", "Follow formation", "隊列に追従", "Строй и следование"),
+                            L("V 字三槽位，掉队自动补位",
+                                "V slots, auto re-slot",
+                                "V字3枠、遅れは自動で戻す",
+                                "V-слоты, авто-возврат"),
+                            TeamLabels(), ref _settings.TeamSize, 1, true);
                         break;
                     case 2:
-                        Toggle(panel, rowY, MinTheme.Orange, "火", "自主开火", "看见就打；枪线过你身上先侧移再打",
+                        Toggle(panel, rowY, MinTheme.Orange, L("火", "G", "射", "О"),
+                            L("自主开火", "Auto-fire", "自動射撃", "Авто-огонь"),
+                            L("看见就打；枪线过你身上先侧移再打",
+                                "Fires on sight, clears your line",
+                                "見たら撃つ。射線は先に横移動",
+                                "Стреляют, сходят с линии"),
                             ref _settings.AutoFire);
                         break;
-                    case 3:
-                        Toggle(panel, rowY, MinTheme.Red, "疗", "自我治疗", "残血包扎、骨折手术、有药打针",
-                            ref _settings.SelfHeal);
-                        break;
                     default:
-                        Toggle(panel, rowY, MinTheme.Cyan, "声", "面板音效", "iOS 26 口径的轻点击声，跟着面板一起关",
-                            ref _settings.Sound);
+                        Toggle(panel, rowY, MinTheme.Red, L("疗", "H", "治", "Л"),
+                            L("自我治疗", "Self-heal", "自己治療", "Само-лечение"),
+                            L("残血包扎、骨折手术、有药打针",
+                                "Bandage, surgery, stims when hurt",
+                                "包帯・手術・注射を自分で",
+                                "Бинты, операция, уколы"),
+                            ref _settings.SelfHeal);
                         break;
                 }
             });
@@ -359,7 +437,12 @@ namespace SentinelMin.UI
             float x = panel.x + 16f;
 
             var primary = new Rect(x, y, width - 74f, MinTheme.ActionHeight);
-            if (MinDraw.Primary(primary, "发放到背包", "只放勾选的，不覆盖已有物品"))
+            if (MinDraw.Primary(primary,
+                    L("发放到背包", "Grant to inventory", "インベントリに支給", "Выдать в инвентарь"),
+                    L("只放勾选的，不覆盖已有物品",
+                        "Only checked; never overwrites",
+                        "選択分のみ、上書きしない",
+                        "Только отмеченное, без перезаписи")))
             {
                 var log = new System.Action<string>(m => SentinelMinPlugin.Log.LogInfo(m));
 
@@ -374,16 +457,27 @@ namespace SentinelMin.UI
                 for (int i = 0; i < _settings.MedCounts.Length; i++) selectedTotal += _settings.MedCounts[i];
                 for (int i = 0; i < _settings.ValuableCounts.Length; i++) selectedTotal += _settings.ValuableCounts[i];
 
+                int total = medCount + valCount;
                 string message = ok
-                    ? "已发放 " + (medCount + valCount) + " 件（医疗 " + medCount + " · 贵重 " + valCount + "）"
+                    ? L("已发放 " + total + " 件（医疗 " + medCount + " · 贵重 " + valCount + "）",
+                        "Granted " + total + " items (med " + medCount + " · valuables " + valCount + ")",
+                        total + " 個支給（医療 " + medCount + "・貴重 " + valCount + "）",
+                        "Выдано " + total + " шт. (мед. " + medCount + " · цен. " + valCount + ")")
                     : selectedTotal <= 0
-                        ? "先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）"
-                        : (medMessage ?? valMessage ?? "没有可发放的物品，看日志 min.log");
+                        ? L("先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）",
+                            "Pick ×1–×3 on the right first (all are ×0)",
+                            "右の数量を ×1〜×3 にしてください（今はすべて ×0）",
+                            "Сначала выберите ×1–×3 справа (сейчас всё ×0)")
+                        : L(medMessage ?? valMessage ?? "没有可发放的物品，看日志 min.log",
+                            "Nothing was granted — see min.log",
+                            "支給できる物がありません（min.log 参照）",
+                            "Ничего не выдано — см. min.log");
 
                 Flash(message, !ok);
                 MinAudio.Play(ok ? MinSound.Primary : MinSound.Error);
             }
-            if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight), "全选"))
+            if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight),
+                    L("全选", "All", "全選択", "Все")))
             {
                 for (int i = 0; i < _settings.MedCounts.Length; i++) _settings.MedCounts[i] = 3;
                 for (int i = 0; i < _settings.ValuableCounts.Length; i++) _settings.ValuableCounts[i] = 3;
@@ -391,31 +485,75 @@ namespace SentinelMin.UI
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, "医疗物品", PageMeta("勾选数量后点上方「发放」"));
+            GroupTitle(panel, ref y, L("医疗物品", "Medical", "医療品", "Медикаменты"),
+                PageMeta(L("勾选数量后点上方「发放」", "Pick amounts, then Grant",
+                    "数量を選んで「支給」", "Выберите кол-во, затем «Выдать»")));
 
+            string[] counts = CountLabels();
             y = Card(panel, y, RowCount(1), (row, rowY) =>
             {
                 switch (row)
                 {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, "急", "IFAK 急救包", "轻量回血，止血", CountLabels, ref _settings.MedCounts[0]); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, "手", "Grizzly 手术包", "自己或队友手术，处理黑肢", CountLabels, ref _settings.MedCounts[1]); break;
-                    case 2: Pill(panel, rowY, MinTheme.Green, "注", "Propital 注射器", "持续回血 + 抗掉血", CountLabels, ref _settings.MedCounts[2]); break;
-                    case 3: Pill(panel, rowY, MinTheme.Cyan, "肾", "肾上腺素", "恢复体力、止痛、抗疲劳", CountLabels, ref _settings.MedCounts[3]); break;
-                    case 4: Pill(panel, rowY, MinTheme.Red, "板", "夹板（骨折）", "治骨折，不用手术包", CountLabels, ref _settings.MedCounts[4]); break;
-                    default: Pill(panel, rowY, MinTheme.Brown, "负", "MULE 注射器（负重）", "临时提升负重上限", CountLabels, ref _settings.MedCounts[5]); break;
+                    case 0: Pill(panel, rowY, MinTheme.Orange, L("急", "I", "急", "И"),
+                        L("IFAK 急救包", "IFAK first-aid kit", "IFAK 救急キット", "IFAK аптечка"),
+                        L("轻量回血，止血", "Light heal, stops bleeding", "軽い回復と止血", "Лечение и стоп-кровь"),
+                        counts, ref _settings.MedCounts[0]); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, L("手", "S", "手", "Х"),
+                        L("Grizzly 手术包", "Grizzly surgery kit", "Grizzly 手術キット", "Grizzly хирург. набор"),
+                        L("自己或队友手术，处理黑肢", "Surgery, blacked limbs",
+                            "手術・黒くなった部位", "Операция, чёрные части"),
+                        counts, ref _settings.MedCounts[1]); break;
+                    case 2: Pill(panel, rowY, MinTheme.Green, L("注", "P", "注", "П"),
+                        L("Propital 注射器", "Propital stim", "プロピタル注射器", "Пропитал (стимулятор)"),
+                        L("持续回血 + 抗掉血", "Heal over time, anti-bleed",
+                            "継続回復と出血抑制", "HoT-лечение, стоп-кровь"),
+                        counts, ref _settings.MedCounts[2]); break;
+                    case 3: Pill(panel, rowY, MinTheme.Cyan, L("肾", "Ad", "ア", "Ад"),
+                        L("肾上腺素", "Adrenaline", "アドレナリン", "Адреналин"),
+                        L("恢复体力、止痛、抗疲劳", "Stamina + anti-fatigue",
+                            "体力・鎮痛・疲労耐性", "Выносливость, обезбол"),
+                        counts, ref _settings.MedCounts[3]); break;
+                    case 4: Pill(panel, rowY, MinTheme.Red, L("板", "Sp", "副", "Ш"),
+                        L("夹板（骨折）", "Splint (fracture)", "添え木（骨折）", "Шина (перелом)"),
+                        L("治骨折，不用手术包", "Fix fractures, no kit",
+                            "手術なしで骨折を治す", "Перелом без набора"),
+                        counts, ref _settings.MedCounts[4]); break;
+                    default: Pill(panel, rowY, MinTheme.Brown, L("负", "M", "重", "М"),
+                        L("MULE 注射器（负重）", "MULE stim (weight)", "MULE 注射器（重量）", "MULE (вес)"),
+                        L("临时提升负重上限", "Temporary weight boost",
+                            "重量上限を一時的に", "Временно + к весу"),
+                        counts, ref _settings.MedCounts[5]); break;
                 }
             });
 
-            GroupTitle(panel, ref y, "贵重物品", PageMeta("硬通货，换钱 / 升级藏身处"));
+            GroupTitle(panel, ref y, L("贵重物品", "Valuables", "貴重品", "Ценности"),
+                PageMeta(L("硬通货，换钱 / 升级藏身处", "Hard currency / hideout",
+                    "換金・ハイドアウト強化", "Валюта и улучшения убежища")));
 
             y = Card(panel, y, 4, (row, rowY) =>
             {
                 switch (row)
                 {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, "币", "实体比特币", "0.2BTC，跳蚤市场硬通货", CountLabels, ref _settings.ValuableCounts[0]); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, "卡", "显卡", "藏身处矿机 / 高价卖出", CountLabels, ref _settings.ValuableCounts[1]); break;
-                    case 2: Pill(panel, rowY, MinTheme.Brown, "表", "劳力士（金表）", "Roler Submariner，稳定高价", CountLabels, ref _settings.ValuableCounts[2]); break;
-                    default: Pill(panel, rowY, MinTheme.Cyan, "仪", "LEDX 皮肤透照仪", "单格价值最高，换钱首选", CountLabels, ref _settings.ValuableCounts[3]); break;
+                    case 0: Pill(panel, rowY, MinTheme.Orange, L("币", "B", "枚", "Б"),
+                        L("实体比特币", "Physical bitcoin", "物理ビットコイン", "Физический биткоин"),
+                        L("0.2BTC，跳蚤硬通货", "0.2 BTC, flea staple",
+                            "0.2BTC、フリマ定番", "0,2 BTC, ходовая валюта"),
+                        counts, ref _settings.ValuableCounts[0]); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, L("卡", "G", "画", "В"),
+                        L("显卡", "Graphics card", "グラフィックカード", "Видеокарта"),
+                        L("藏身处矿机 / 高价卖出", "Hideout miner / resale",
+                            "採掘・高値売却", "Майнинг / высокая цена"),
+                        counts, ref _settings.ValuableCounts[1]); break;
+                    case 2: Pill(panel, rowY, MinTheme.Brown, L("表", "R", "時", "Ч"),
+                        L("劳力士（金表）", "Roler (gold watch)", "ロレックス（金時計）", "Roler (золотые часы)"),
+                        L("Roler，稳定高价", "Roler, steady price",
+                            "Roler、安定した高値", "Roler, стабильно дорого"),
+                        counts, ref _settings.ValuableCounts[2]); break;
+                    default: Pill(panel, rowY, MinTheme.Cyan, L("仪", "L", "透", "Л"),
+                        L("LEDX 皮肤透照仪", "LEDX skin transilluminator", "LEDX 皮膚透過光照射器", "LEDX просвечиватель кожи"),
+                        L("单格价值最高，换钱首选", "Best value per slot",
+                            "1マス最高値・換金向け", "Лучшая цена за слот"),
+                        counts, ref _settings.ValuableCounts[3]); break;
                 }
             });
 
@@ -428,7 +566,10 @@ namespace SentinelMin.UI
             float x = panel.x + 16f;
 
             var primary = new Rect(x, y, width - 90f, MinTheme.ActionHeight);
-            if (MinDraw.Primary(primary, "立即应用", "对当前身上的装备生效"))
+            if (MinDraw.Primary(primary,
+                    L("立即应用", "Apply now", "今すぐ適用", "Применить"),
+                    L("对当前身上的装备生效", "Takes effect on worn gear",
+                        "装備中の物に効果", "Действует на надетое снаряжение")))
             {
                 if (!Core.RepairEnhanceService.InRaidNow)
                 {
@@ -439,7 +580,10 @@ namespace SentinelMin.UI
                 if (!Core.RepairEnhanceService.InRaidNow)
                 {
                     // 服务只在战局内写，驻留状态（藏身处/仓库）一个字段都不碰。
-                    Flash("需要进入战局后使用（仓库与藏身处不生效）", true);
+                    Flash(L("需要进入战局后使用（仓库与藏身处不生效）",
+                        "Use this inside a raid (stash/hideout do nothing)",
+                        "レイド内で使用（倉庫・ハイドアウト無効）",
+                        "Используйте в рейде (убежище и склад не работают)"), true);
                     MinAudio.Play(MinSound.Error);
                 }
                 else
@@ -451,55 +595,256 @@ namespace SentinelMin.UI
                     string hint;
                     bool bad = false;
 
-                    if (written > 0 && repaired > 0) hint = "已强化 " + written + " 件 · 补满 " + repaired + " 件耐久";
-                    else if (written > 0) hint = "已写入 " + written + " 件装备";
-                    else if (repaired > 0) hint = "已补满 " + repaired + " 件装备耐久";
+                    if (written > 0 && repaired > 0)
+                    {
+                        hint = L("已强化 " + written + " 件 · 补满 " + repaired + " 件耐久",
+                            "Enhanced " + written + " · refilled " + repaired + " durability",
+                            written + " 件を強化・" + repaired + " 件を耐久回復",
+                            "Усилено " + written + " · восстановлено " + repaired);
+                    }
+                    else if (written > 0)
+                    {
+                        hint = L("已写入 " + written + " 件装备", "Wrote buffs to " + written + " items",
+                            written + " 件に効果を書き込み", "Записано на " + written + " предметов");
+                    }
+                    else if (repaired > 0)
+                    {
+                        hint = L("已补满 " + repaired + " 件装备耐久", "Refilled " + repaired + " items",
+                            repaired + " 件の耐久を回復", "Восстановлена прочность " + repaired + " предметов");
+                    }
                     else if (status == Core.RepairEnhanceService.ApplyStatus.NoEquipment)
                     {
-                        hint = "读不到装备栏（换图或重进战局后重试）";
+                        hint = L("读不到装备栏（换图或重进战局后重试）",
+                            "Gear slots unreadable (retry after reload)",
+                            "装備スロットを読めません（再入場で再試行）",
+                            "Слоты недоступны (повторите после перезахода)");
                         bad = true;
                     }
                     else if (status == Core.RepairEnhanceService.ApplyStatus.NoPlayer || status == Core.RepairEnhanceService.ApplyStatus.NoWorld)
                     {
-                        hint = "还没进战局，读不到本机玩家";
+                        hint = L("还没进战局，读不到本机玩家", "Not in a raid — local player not found",
+                            "レイド外のためプレイヤーを取得できません", "Не в рейде — игрок не найден");
                         bad = true;
                     }
                     else
                     {
                         // 装备都在、已经满耐久也带着目标附魔：这不是错误。
-                        hint = "已是最佳状态，没有需要补的件";
+                        hint = L("已是最佳状态，没有需要补的件", "Already at best state, nothing to do",
+                            "すでに最適な状態です", "Уже всё в лучшем виде");
                     }
 
                     Flash(hint, bad);
                     MinAudio.Play(bad ? MinSound.Error : MinSound.Primary);
                 }
             }
-            if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight), "清除强化"))
+            if (MinDraw.Ghost(new Rect(x + width - 84f, y, 84f, MinTheme.ActionHeight),
+                    L("清除强化", "Clear", "強化解除", "Очистить")))
             {
                 int cleared = Core.RepairEnhanceService.Clear();
-                Flash(cleared > 0 ? "已清除 " + cleared + " 件强化" : "没有可清除的强化");
+                Flash(cleared > 0
+                    ? L("已清除 " + cleared + " 件强化", "Cleared buffs on " + cleared + " items",
+                        cleared + " 件の強化を解除", "Снято с " + cleared + " предметов")
+                    : L("没有可清除的强化", "Nothing to clear", "解除する強化はありません", "Нечего снимать"));
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, "装备强化", PageMeta(_settings.Enhance ? "已应用 " + Core.RepairEnhanceService.Applied + " 件" : "已关闭"));
+            GroupTitle(panel, ref y, L("装备强化", "Gear enhancement", "装備強化", "Усиление снаряжения"),
+                PageMeta(_settings.Enhance
+                    ? L("已应用 " + Core.RepairEnhanceService.Applied + " 件",
+                        "Applied on " + Core.RepairEnhanceService.Applied + " items",
+                        Core.RepairEnhanceService.Applied + " 件に適用中",
+                        "Применено к " + Core.RepairEnhanceService.Applied)
+                    : L("已关闭", "Off", "オフ", "Выкл")));
 
             y = Card(panel, y, RowCount(2), (row, rowY) =>
             {
                 switch (row)
                 {
-                    case 0: Toggle(panel, rowY, MinTheme.Blue, "启", "启用", "给身上的武器与护甲写入原版维修附魔", ref _settings.Enhance); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, "强", "强度", "普通 8% · 精良 12% · 极致 15%", GradeLabels, ref _settings.Grade); break;
-                    case 2: Toggle(panel, rowY, MinTheme.Orange, "散", "武器 · 散布", "射击偏差缩小（与卡壳防护二选一）", ref _settings.Spread); break;
-                    case 3: Toggle(panel, rowY, MinTheme.Orange, "卡", "武器 · 卡壳防护", "压低卡壳概率（与散布二选一）", ref _settings.Jam); break;
-                    case 4: Toggle(panel, rowY, MinTheme.Green, "减", "护甲 · 减伤", "受击伤害减少（护甲与插板都吃）", ref _settings.Armor); break;
-                    case 5: Toggle(panel, rowY, MinTheme.Red, "无", "永不失效", "关掉则耐久掉到阈值时强化消失", ref _settings.Forever); break;
-                    case 6: Toggle(panel, rowY, MinTheme.Cyan, "修", "武器 · 补满耐久", "把手上的枪耐久直接补到 100%，不经修理算法", ref _settings.RepairWeapon); break;
-                    default: Toggle(panel, rowY, MinTheme.Green, "甲", "护甲 · 补满耐久", "护甲与插板耐久补到最大", ref _settings.RepairArmor); break;
+                    case 0: Toggle(panel, rowY, MinTheme.Blue, L("启", "On", "有", "Вк"),
+                        L("启用", "Enable", "有効", "Включить"),
+                        L("给身上的武器与护甲写入原版维修附魔",
+                            "Native repair buffs on gear",
+                            "武器と防具に本来の効果を書く",
+                            "Штатные баффы ремонта"),
+                        ref _settings.Enhance); break;
+                    case 1: Pill(panel, rowY, MinTheme.Indigo, L("强", "Lv", "強", "Ур"),
+                        L("强度", "Strength", "強度", "Уровень"),
+                        L("8% · 12% · 15%", "8% · 12% · 15%", "8%・12%・15%", "8% · 12% · 15%"),
+                        GradeLabels(), ref _settings.Grade); break;
+                    case 2: Toggle(panel, rowY, MinTheme.Orange, L("散", "Sp", "散", "Рз"),
+                        L("武器 · 散布", "Weapon · spread", "武器・弾丸散布", "Оружие · разброс"),
+                        L("射击偏差缩小（与卡壳防护二选一）",
+                            "Tighter spread (or jam guard)",
+                            "ばらつき低減（ジャムと排他）",
+                            "Разброс меньше (или клин)"),
+                        ref _settings.Spread); break;
+                    case 3: Toggle(panel, rowY, MinTheme.Orange, L("卡", "Jm", "詰", "Кл"),
+                        L("武器 · 卡壳防护", "Weapon · jam guard", "武器・ジャム防止", "Оружие · защита от клина"),
+                        L("压低卡壳概率（与散布二选一）", "Lower jam chance (or spread)",
+                            "ジャム率低減（散布と排他）", "Меньше клин (или разброс)"),
+                        ref _settings.Jam); break;
+                    case 4: Toggle(panel, rowY, MinTheme.Green, L("减", "Ar", "減", "Бр"),
+                        L("护甲 · 减伤", "Armor · damage reduction", "防具・ダメージ軽減", "Броня · снижение урона"),
+                        L("受击伤害减少（护甲与插板都吃）", "Less incoming damage (plates too)",
+                            "被ダメージ軽減（プレート含む）", "Меньше урона (и плиты)"),
+                        ref _settings.Armor); break;
+                    case 5: Toggle(panel, rowY, MinTheme.Red, L("无", "∞", "無", "∞"),
+                        L("永不失效", "Never expires", "無期限", "Не истекает"),
+                        L("关掉则耐久掉到阈值时强化消失", "Off = fades at low durability",
+                            "オフだと耐久低下で消える", "Выкл — спадёт при износе"),
+                        ref _settings.Forever); break;
+                    case 6: Toggle(panel, rowY, MinTheme.Cyan, L("修", "Wp", "耐", "Пр"),
+                        L("武器 · 补满耐久", "Weapon · refill durability", "武器・耐久を全回復", "Оружие · прочность"),
+                        L("把手上的枪耐久直接补到 100%，不经修理算法",
+                            "Gun durability to 100% directly",
+                            "銃の耐久を100%に直接設定",
+                            "Прочность оружия сразу 100%"),
+                        ref _settings.RepairWeapon); break;
+                    default: Toggle(panel, rowY, MinTheme.Green, L("甲", "Pt", "甲", "Бр"),
+                        L("护甲 · 补满耐久", "Armor · refill durability", "防具・耐久を全回復", "Броня · прочность"),
+                        L("护甲与插板耐久补到最大", "Armor and plate durability to max",
+                            "防具とプレートの耐久を最大に", "Прочность брони и плит на макс"),
+                        ref _settings.RepairArmor); break;
                 }
             });
 
             return y;
+        }
+
+        /// <summary>设置页：语言 / 音效 / 诊断，加上「恢复默认」与「关闭」。</summary>
+        private float DrawSettings(Rect panel, float y)
+        {
+            float width = panel.width - 32f;
+            float x = panel.x + 16f;
+
+            var primary = new Rect(x, y, width - 74f, MinTheme.ActionHeight);
+            if (MinDraw.Primary(primary,
+                    L("恢复默认", "Reset defaults", "初期設定に戻す", "Сбросить настройки"),
+                    L("只重置功能选项，保留语言与页签",
+                        "Options only; keeps language and tab",
+                        "機能のみ初期化。言語とタブは保持",
+                        "Только параметры; язык и вкладка сохраняются")))
+            {
+                ResetDefaults();
+                Flash(L("已恢复默认设置", "Defaults restored", "初期設定に戻しました", "Настройки сброшены"));
+                MinAudio.Play(MinSound.Primary);
+            }
+            if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight),
+                    L("关闭", "Close", "閉じる", "Закрыть")))
+            {
+                Visible = false;
+                Flush();
+                MinAudio.Play(MinSound.Close);
+                return y;
+            }
+            y += MinTheme.ActionHeight + 16f;
+
+            GroupTitle(panel, ref y, L("界面", "Interface", "表示", "Интерфейс"),
+                PageMeta(L("v" + Shared.BuildInfo.Version + " · 立即生效",
+                    "v" + Shared.BuildInfo.Version + " · applies instantly",
+                    "v" + Shared.BuildInfo.Version + "・即時反映",
+                    "v" + Shared.BuildInfo.Version + " · сразу")));
+
+            y = Card(panel, y, RowCount(3), (row, rowY) =>
+            {
+                switch (row)
+                {
+                    case 0:
+                        LanguageRow(panel, rowY);
+                        break;
+                    case 1:
+                        Toggle(panel, rowY, MinTheme.Cyan, L("声", "Snd", "音", "Зв"),
+                            L("面板音效", "Panel sound", "パネル効果音", "Звуки панели"),
+                            L("iOS 26 口径的轻点击声，跟着面板一起关",
+                                "Light iOS-style click, with panel",
+                                "iOS風の軽いクリック音、パネル連動",
+                                "Лёгкий клик в стиле iOS 26"),
+                            ref _settings.Sound);
+                        break;
+                    default:
+                        Toggle(panel, rowY, MinTheme.Orange, L("诊", "Log", "診", "Лог"),
+                            L("诊断日志", "Diagnostic log", "診断ログ", "Диагностический лог"),
+                            L("点了没命中时写 min.log，排查用",
+                                "Writes UI misses to min.log for triage",
+                                "クリック外れを min.log へ",
+                                "Промахи кликов → min.log"),
+                            ref _settings.Diagnostics);
+                        break;
+                }
+            });
+
+            // 语言行多出来的 14px 在这里吃掉，卡片高度按 RowCount 算的那部分不受影响
+            return y + 0f;
+        }
+
+        /// <summary>
+        /// 语言行：标题在上、四段铺在下（四语塞进行尾的时候标题只剩 20px，会挤成一条细缝）。
+        /// </summary>
+        private void LanguageRow(Rect panel, float y)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+
+            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), MinTheme.Blue, L("语", "Aa", "言", "Яз"));
+            MinDraw.Text(new Rect(x + 54f, y + 9f, width - 68f, 18f),
+                L("语言", "Language", "言語", "Язык"), 13, MinTheme.LabelPrimary,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var rect = new Rect(x + 54f, y + 31f, width - 68f, 22f);
+            int picked = MinDraw.Segment(rect, MinText.LanguageNames,
+                Mathf.Clamp(_settings.Lang, 0, MinText.LanguageCount - 1), 11);
+            if (picked != _settings.Lang)
+            {
+                _settings.Lang = picked;
+                MinText.Lang = picked;
+                _statusText = string.Empty;
+                MinAudio.Play(MinSound.Tab);
+            }
+        }
+
+        /// <summary>恢复默认：功能项回到出厂值，语言与当前页签保留（否则手一抖就得重新找回来）。</summary>
+        private void ResetDefaults()
+        {
+            _settings.AutoSpawn = true;
+            _settings.AutoFire = true;
+            _settings.SelfHeal = true;
+            _settings.Sound = true;
+            _settings.Diagnostics = false;
+            _settings.TeamSize = 3;
+            _settings.MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
+            _settings.ValuableCounts = new[] { 1, 1, 1, 1 };
+            _settings.Enhance = true;
+            _settings.Spread = true;
+            _settings.Jam = false;
+            _settings.Armor = true;
+            _settings.Forever = true;
+            _settings.Grade = 1;
+            _settings.RepairWeapon = true;
+            _settings.RepairArmor = true;
+        }
+
+        // ── 语言相关的行内选项 ────────────────────────────────
+        private static string[] TeamLabels()
+        {
+            // 顺序固定为「3 / 2 / 1」，与 Pill 的 reversed 对应。
+            return MinText.Lang == 0 ? new[] { "3 人", "2 人", "1 人" } : new[] { "3", "2", "1" };
+        }
+
+        private static string[] GradeLabels()
+        {
+            switch (MinText.Lang)
+            {
+                case 1: return new[] { "Common", "Fine", "Max" };
+                case 2: return new[] { "通常", "上質", "極致" };
+                case 3: return new[] { "Обыч.", "Хор.", "Макс." };
+                default: return new[] { "普通", "精良", "极致" };
+            }
+        }
+
+        private static string[] CountLabels()
+        {
+            return new[] { "×0", "×1", "×2", "×3" };
         }
 
         // ── 组件 ───────────────────────────────────────────────
@@ -522,22 +867,35 @@ namespace SentinelMin.UI
         {
             float x = panel.x + 14f;
             float width = panel.width - 28f;
-            float height = rows * MinTheme.RowHeight + 2f;
+            float height = rows * MinTheme.RowHeight + 2f + ExtraRowsHeight(rows);
             var card = new Rect(x, y, width, height);
 
             MinDraw.Round(card, MinTheme.CardBg, MinTheme.CardRadius);
 
+            float rowY = y + 1f;
             for (int i = 0; i < rows; i++)
             {
-                float rowY = y + 1f + i * MinTheme.RowHeight;
+                float rowH = RowHeight(i, rows);
                 if (i > 0)
                 {
                     MinDraw.Line(new Rect(x + 14f, rowY, width - 28f, 1f), MinTheme.Separator);
                 }
                 drawRow(i, rowY);
+                rowY += rowH;
             }
 
             return y + height + 16f;
+        }
+
+        /// <summary>设置页第 0 行是语言行，比常规行高 <see cref="LanguageRowExtra"/>。</summary>
+        private static float RowHeight(int row, int rows)
+        {
+            return MinTheme.RowHeight + (rows == 3 && row == 0 ? LanguageRowExtra : 0f);
+        }
+
+        private static float ExtraRowsHeight(int rows)
+        {
+            return rows == 3 ? LanguageRowExtra : 0f;
         }
 
         private static void Toggle(Rect panel, float y, Color accent, string glyph,
@@ -637,8 +995,9 @@ namespace SentinelMin.UI
 
         private string StatusText()
         {
-            if (string.IsNullOrEmpty(_statusText)) return Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
-            return Time.realtimeSinceStartup - _statusFlash < (_statusBad ? 8f : 3.5f) ? _statusText : Core.BodyguardSpawnService.FollowerCount() + " / " + _settings.TeamSize + " 已就位";
+            string ready = MinText.Ready(Core.BodyguardSpawnService.FollowerCount(), _settings.TeamSize);
+            if (string.IsNullOrEmpty(_statusText)) return ready;
+            return Time.realtimeSinceStartup - _statusFlash < (_statusBad ? 8f : 3.5f) ? _statusText : ready;
         }
 
         private static void DrawFooter(Rect panel, float y)
@@ -647,27 +1006,9 @@ namespace SentinelMin.UI
             float width = panel.width - 40f;
             MinDraw.Text(new Rect(x, y, width * 0.5f, 16f), "SPT " + Shared.BuildInfo.SptVersion, 10,
                 MinTheme.LabelTertiary);
-            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f), "F7 收起", 10,
+            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f),
+                L("F7 收起", "F7 to hide", "F7 で閉じる", "F7 — скрыть"), 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleRight);
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
