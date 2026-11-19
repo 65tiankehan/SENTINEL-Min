@@ -397,3 +397,9 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
   但首帧会闪一下旧号、右键看源码也是旧的），改成 0.1.16 后重出 exe：
   `dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `75F207DC21CCC9342B4A18EB529C0704BF322BA4BD2BCBDAB4EE7B271B2D6BE0`，
   内嵌 zip 与 `payload.zip`（145,485 B / sha8 `900F555F`）逐字节一致，exe 内 ASCII `0.1.16`×1 / `0.1.15`×0。
+- 追加修：安装器文案 `installer\ui\index.html` 两处 —— ①引导 1 副标题补「四个页签，四种语言」；②引导 2 提示里「和 **F9** 菜单同一处」是错的（完整版菜单是 F8），改成「完整版 F8 菜单」。
+  重出后 `dist\SENTINEL-MIN-Setup.exe` 3,089,408 B / sha256 `61023AC7E584EB8692EBD8EA52DBB1B30DEE10BE1DC2D20BEAF3968531758486`（release 资产名按惯例 `sm-61023ac7.exe`）。
+- 同轮把对外文档全部对齐 0.1.16：`README.md`（当前版本行、设置页、F8 → **F7**、里程碑 M1–M5 全部 ✅）、
+  `docs/MIN-功能范围.md`（顶部加「现状补充」说明多出来的设置页与四语，历史草案原样保留）、
+  `docs/推广-短文.md`（四页签 + 新增「四、设置」节 + 下载块换 0.1.16）、
+  `docs/design/installer-dark-board-v2.html/.png`（版本字面量 → v0.1.16、dll 体积 166 → 204 KB）。
