@@ -324,6 +324,14 @@ namespace SentinelMin.Core
         /// <summary>玩家转向超过这个角度才重算队形点。</summary>
         private const float FormationRecomputeTurnDegrees = 35f;
 
+        /// <summary>离队长超过这个距离就开始召回倒计时（米）。</summary>
+        private const float RecallDistance = 80f;
+
+        /// <summary>连续超距这么久才传送，避免擦身而过就瞬移。</summary>
+        private const float RecallGraceSeconds = 4f;
+
+        private float _recallSince = -1f;
+
         private float _nextPathRefreshTime;
         private float _nextProgressCheckTime;
         private float _stalledSince = -1f;
@@ -465,6 +473,16 @@ namespace SentinelMin.Core
 
             Vector3 destination =
                 ResolveFormationTarget(registration);
+
+            // 先查「跟丢」：比队形点更靠前的兜底，不然 500 m 外的保镖会一直 sprint-follow。
+            if (TryRecallIfLeftBehind(
+                    registration,
+                    registration.Leader.Transform.position))
+            {
+                _hasFormationTarget = false;
+                return;
+            }
+
             if (!BodyguardAiRuntime.TrySampleDestination(
                     destination,
                     registration.Leader.Transform.position,
@@ -578,6 +596,87 @@ namespace SentinelMin.Core
             return distance > BodyguardAiRules.HoldDistance
                 ? BodyguardFollowDecision.Follow
                 : BodyguardFollowDecision.Hold;
+        }
+
+        /// <summary>
+        /// 跟丢兜底：离队长超过 <see cref="RecallDistance"/> 且连续
+        /// <see cref="RecallGraceSeconds"/> 秒没拉近，就把保镖挪到队长身边。
+        /// 实测有一局保镖被甩在 ~500 m 外：队形点采样必失败（回退到玩家身后 2 m），
+        /// 寻路不可达 → 一直 sprint-follow，卡住检测按「距离有没有变化」判不出来，
+        /// 于是 9,818 拍 sprint-follow、8,640 拍 follow-fallback，人始终没回来。
+        /// </summary>
+        private bool TryRecallIfLeftBehind(
+            BodyguardAiRegistration registration,
+            Vector3 leaderPosition)
+        {
+            float leaderDistance =
+                Vector3.Distance(
+                    BotOwner.Position,
+                    leaderPosition);
+            if (leaderDistance <= RecallDistance)
+            {
+                _recallSince = -1f;
+                return false;
+            }
+
+            if (_recallSince < 0f)
+            {
+                _recallSince = Time.time;
+                return false;
+            }
+
+            if (Time.time - _recallSince <
+                RecallGraceSeconds)
+            {
+                return false;
+            }
+
+            Vector3 target =
+                leaderPosition -
+                registration.Leader.Transform.forward * 2f;
+            if (NavMesh.SamplePosition(
+                    target,
+                    out NavMeshHit hit,
+                    6f,
+                    -1))
+            {
+                target = hit.position;
+            }
+
+            try
+            {
+                if (BotOwner.Mover == null)
+                {
+                    _recallSince = -1f;
+                    return false;
+                }
+
+                BotOwner.Mover.AllowTeleport();
+                BotOwner.Mover.Teleport(target);
+            }
+            catch (System.Exception ex)
+            {
+                BodyguardDiag.Report(
+                    BotOwner,
+                    null,
+                    "recall",
+                    ex);
+                _recallSince = -1f;
+                return false;
+            }
+
+            _recallSince = -1f;
+            _pathBlocked = false;
+            _hasFormationTarget = false;
+            _lastProgressPosition = target;
+            _stalledSince = -1f;
+            registration.LogState(
+                BotOwner,
+                "recall",
+                $"from={leaderDistance:F1} " +
+                $"to={target.x:F1},{target.z:F1}",
+                Time.time);
+            return true;
         }
 
         /// <summary>

@@ -222,6 +222,9 @@ namespace SentinelMin.Core
 
     public sealed class BodyguardAiRegistration
     {
+        /// <summary>同一个 bot 的两次状态日志之间至少隔这么久（秒）。</summary>
+        public const float MinimumLogInterval = 0.75f;
+
         private string _lastState;
         private float _lastLogTime =
             float.NegativeInfinity;
@@ -253,6 +256,16 @@ namespace SentinelMin.Core
                     _lastState,
                     state,
                     StringComparison.Ordinal);
+
+            // 状态在 follow-fallback / sprint-follow 之间来回跳时，
+            // 只看「状态变了没有」会每拍都放行 —— 实测一局 9 分钟写 1.8 万行，
+            // 日志 3.6 MB 里 94% 都是这两行。所以再加一道全局最小间隔。
+            if (currentTime - _lastLogTime <
+                MinimumLogInterval)
+            {
+                return;
+            }
+
             if (!stateChanged &&
                 currentTime - _lastLogTime < 10f)
             {

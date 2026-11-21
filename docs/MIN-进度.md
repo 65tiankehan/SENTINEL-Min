@@ -403,3 +403,15 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
   `docs/MIN-功能范围.md`（顶部加「现状补充」说明多出来的设置页与四语，历史草案原样保留）、
   `docs/推广-短文.md`（四页签 + 新增「四、设置」节 + 下载块换 0.1.16）、
   `docs/design/installer-dark-board-v2.html/.png`（版本字面量 → v0.1.16、dll 体积 166 → 204 KB）。
+### 0.1.17（待发）· 保镖 AI 的两处实测缺陷
+
+这两处不是猜的，来自 2026-11-20 那局工厂的日志（`BepInEx\LogOutput.log` 3,610,232 B / 25,472 行）：
+
+| 现象 | 证据 | 改法 |
+| --- | --- | --- |
+| 保镖被甩在 ~500 m 外一直 `sprint-follow` | `sprint-follow` 9,818 行，其中 7,770 行 `distance ≥ 400`；中位数 499.9、最大 502.0；第 7027 行从 `distance=8.3` 一跳变 `500.0`，此后全程不动 | 新增 `TryRecallIfLeftBehind()`：比队形点更靠前的兜底，离队长 **> 80 m 连续 4 秒** 就 `Mover.AllowTeleport()` + `Teleport(队长身后 2 m，先 NavMesh 采样 6 m 半径)`，并清掉路径与停滞计时 |
+| 一局 9 分钟写 1.8 万行日志（占全文件 94%） | `follow-fallback` 8,640 + `sprint-follow` 9,818 = 18,458 行；原因是状态在这两者之间来回跳，`LogState` 的「状态变了就写」把 10 秒节流绕过了 | `BodyguardAiRegistration.MinimumLogInterval = 0.75f`，`LogState` 先过一道全局最小间隔再看状态是否变化 |
+
+改完的两份文件：`Core\BodyguardAiLayers.cs`（+99 行）、`Core\BodyguardAiBridge.cs`（+13 行）。已随 0.1.16 面板部署到 `E:\EFT-Fika`（`SENTINEL.Min.dll` 209,408 B / sha8 `0E3019EA`），**尚未随版本发布**，留给 0.1.17。
+
+验收口径（下一局真机）：`LogOutput.log` 行数应从 25,472 掉到 3,000 以内；`state=recall` 只在真掉队时出现，正常跟随时为 0。
