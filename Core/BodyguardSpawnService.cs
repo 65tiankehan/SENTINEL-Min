@@ -268,7 +268,7 @@ namespace SentinelMin.Core
             // 开局还没有任何 BotOwner 时也能拿到（玩家日志里 botscontroller-resolve failed 就是这条）。
             try
             {
-                Type botGameType = Type.GetType("EFT.IBotGame, Assembly-CSharp");
+                Type botGameType = ResolveBotGameType();
                 if (botGameType != null && controllerType != null)
                 {
                     UnityEngine.Object[] everything =
@@ -305,7 +305,7 @@ namespace SentinelMin.Core
                 GameWorld world = MinGameState.GameWorld;
                 if (world != null)
                 {
-                    Type botGame = Type.GetType("EFT.IBotGame, Assembly-CSharp");
+                    Type botGame = ResolveBotGameType();
                     if (botGame != null && botGame.IsAssignableFrom(world.GetType()))
                     {
                         InterfaceMapping map = world.GetType().GetInterfaceMap(botGame);
@@ -354,6 +354,75 @@ namespace SentinelMin.Core
             }
 
             Log("[Min] botscontroller-resolve failed");
+            return null;
+        }
+
+        /// <summary>
+        /// 解析 <c>IBotGame</c> 接口类型。
+        ///
+        /// 这里踩过一个坑：4.1.6 的 <c>IBotGame</c> **没有命名空间**（全名就是 <c>IBotGame</c>），
+        /// 而旧代码写的是 <c>Type.GetType("EFT.IBotGame, Assembly-CSharp")</c> ——
+        /// 全名字符串对不上就返回 null，于是「策略 2b / 策略 3」整段被跳过，
+        /// 只剩「场上已有 BotOwner」那条路能走，进图早期点生成必然失败。
+        ///
+        /// 现在按「接口简单名」在 Assembly-CSharp 里找，命名空间以后再挪也不受影响。
+        /// </summary>
+        private static Type ResolveBotGameType()
+        {
+            if (_botGameTypeResolved) return _botGameType;
+
+            _botGameTypeResolved = true;
+
+            // 1) 正确全名（4.1.6 实测能命中）
+            _botGameType = Type.GetType("IBotGame, Assembly-CSharp") ??
+                           Type.GetType("EFT.IBotGame, Assembly-CSharp");
+
+            if (_botGameType != null) return _botGameType;
+
+            // 2) 兜底：在 Assembly-CSharp 里按简单名扫接口
+            _botGameType = FindInterfaceByName(typeof(GameWorld).Assembly, "IBotGame");
+            if (_botGameType != null)
+            {
+                Log("[Min] ibotgame-resolve via=scan " + _botGameType.FullName);
+                return _botGameType;
+            }
+
+            // 3) 再兜底：全 AppDomain（极少数打包方式会把 EFT 类型挪到别的程序集）
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                _botGameType = FindInterfaceByName(assembly, "IBotGame");
+                if (_botGameType == null) continue;
+                Log("[Min] ibotgame-resolve via=appdomain " + assembly.GetName().Name);
+                return _botGameType;
+            }
+
+            Log("[Min] ibotgame-resolve failed");
+            return null;
+        }
+
+        private static Type _botGameType;
+        private static bool _botGameTypeResolved;
+
+        private static Type FindInterfaceByName(Assembly assembly, string name)
+        {
+            if (assembly == null) return null;
+
+            try
+            {
+                Type[] types = assembly.GetTypes();
+                for (int i = 0; i < types.Length; i++)
+                {
+                    Type candidate = types[i];
+                    if (!candidate.IsInterface) continue;
+                    if (!string.Equals(candidate.Name, name, StringComparison.Ordinal)) continue;
+                    return candidate;
+                }
+            }
+            catch
+            {
+                // 个别程序集 GetTypes 会抛 ReflectionTypeLoadException，忽略即可
+            }
+
             return null;
         }
 

@@ -415,3 +415,22 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 改完的两份文件：`Core\BodyguardAiLayers.cs`（+99 行）、`Core\BodyguardAiBridge.cs`（+13 行）。已随 0.1.16 面板部署到 `E:\EFT-Fika`（`SENTINEL.Min.dll` 209,408 B / sha8 `0E3019EA`），**尚未随版本发布**，留给 0.1.17。
 
 验收口径（下一局真机）：`LogOutput.log` 行数应从 25,472 掉到 3,000 以内；`state=recall` 只在真掉队时出现，正常跟随时为 0。
+### 0.1.17（2026-11-22）· 生成队友失效：IBotGame 的命名空间
+
+**根因（元数据实测，不是推断）**：`E:\EFT\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll`（15,088 个类型）里 `IBotGame` 的命名空间为空，**全名就是 `IBotGame`**；唯一实现者是 `EFT.LocalGame`（`EFT.BaseLocalGame<T>` → `EFT.AbstractGame` → MonoBehaviour），且含显式实现 `IBotGame.get_BotsController`；`EFT.BotsController` 是**普通类**（非 Unity 对象）。而 `Core\BodyguardSpawnService.cs` 里两条策略（策略 2b / 策略 3）写的是 `Type.GetType("EFT.IBotGame, Assembly-CSharp")` —— 全名字符串对不上，**恒返回 null，整段被跳过**；剩下只有「场上已有存活 `BotOwner`」那条路能走，于是进图早期点「生成」必然失败。
+
+**改法（改源码，不写 IL 补丁、不改字节）**：新增 `ResolveBotGameType()` —— ① `Type.GetType("IBotGame, Assembly-CSharp")`；② 兜底按**接口简单名**在 `typeof(GameWorld).Assembly` 里扫（`FindInterfaceByName`，只挑 `IsInterface && Name=="IBotGame"`）；③ 再兜底扫全 AppDomain。成功记 `[Min] ibotgame-resolve via=scan|appdomain`，失败记 `[Min] ibotgame-resolve failed`；结果静态缓存（`_botGameType` / `_botGameTypeResolved`）。两处调用点改为 `ResolveBotGameType()`。
+
+**版本**：`Shared\BuildInfo.cs:17`、`installer\src-tauri\tauri.conf.json:4`、`installer\src-tauri\Cargo.toml:3`、`installer\ui\index.html:90` 全部 → 0.1.17（逐条字面量替换 + 命中数断言）。
+
+**产物与校验**：
+
+| 文件 | 体积 | sha8 | 版本串 |
+| --- | --- | --- | --- |
+| `bin\Release\SENTINEL.Min.dll` | 210,432 B | `DB44CF22` | UTF-16 `0.1.17` ×12 / `0.1.16` ×0 |
+| `installer\src-tauri\payload\payload.zip` | 146,288 B | — | 内嵌 dll 与仓库产物 sha8 一致（`db44cf22`）；服务端 `package.json` = 0.1.17 |
+| `installer\dist\SENTINEL-MIN-Setup.exe` | 3,089,920 B | `B811EE35` | ASCII `0.1.17` ×1 / `0.1.16` ×0 |
+
+dll 内 `IBotGame, Assembly-CSharp` 出现 2 次；`EFT.IBotGame` 仍出现 1 次，那是第 ① 步的兼容 fallback 字面量（不是坏字符串）。
+
+**验收口径（下一局）**：点「生成」后日志应顺序出现 `[Min] botscontroller-resolve via=ibotgame EFT.LocalGame` → `[Min] botspawner-resolve via=property` → `[BotSpawn] === 开始生成 ===` → `[BotSpawn] === 生成流程完成 count=N ===`。若停在 `ibotgame-resolve failed` 或 `botspawner-resolve` 之后，把这几个行贴回来。
