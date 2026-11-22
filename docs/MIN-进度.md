@@ -434,3 +434,28 @@ MIN 面板宽度仍 392（免费 420），右边缘同留 24 → 两块面板右
 dll 内 `IBotGame, Assembly-CSharp` 出现 2 次；`EFT.IBotGame` 仍出现 1 次，那是第 ① 步的兼容 fallback 字面量（不是坏字符串）。
 
 **验收口径（下一局）**：点「生成」后日志应顺序出现 `[Min] botscontroller-resolve via=ibotgame EFT.LocalGame` → `[Min] botspawner-resolve via=property` → `[BotSpawn] === 开始生成 ===` → `[BotSpawn] === 生成流程完成 count=N ===`。若停在 `ibotgame-resolve failed` 或 `botspawner-resolve` 之后，把这几个行贴回来。
+### 0.1.17（2026-11-22 续）· 局内面板点不动：指针被锁在屏幕中央
+
+**症状**：局内按开关开面板，面板画得出来（`gui 0.28ms` 一直在跑），但鼠标点不到任何按钮；菜单/藏身处里却正常。
+
+**根因（代码侧事实，不是猜）**：Min 的 DLL 里**完全没有光标记账** —— 全仓 `.cs` 搜 `Cursor|lockState|CursorLockMode` 命中 **0 处**。而 EFT 局内由 `CursorSwitcher.SetCursorLockMode` 把指针设成 `CursorLockMode.Locked`（`Cursor.visible=false`），此时 `Input.mousePosition` 恒在屏幕中心，IMGUI 的 `Event.current.mousePosition` 也就恒在中心 —— 右侧面板的按钮永远够不到。菜单/藏身处指针本来就自由，所以之前测不出来。
+免费版没这个病，因为 `UI\MenuRenderer.cs` 有一套 `CaptureCursor()`(`:196-207`) / `ReleaseCursor()`(`:209-215`) / `KeepCursor()`(`:218-223`)，且 `:68` 在每一帧 Update 里都调 `KeepCursor()`。
+
+**改法（只改 `Plugin.cs`，104 行 → 约 145 行）**：
+- 新增 `_cursorCaptured` / `_savedCursorVisible` / `_savedCursorLockMode` 与 `ApplyCursor()` / `ReleaseCursor()`：面板可见时首次记下原状态并强制 `Cursor.visible=true` + `lockState=None`，**每帧都强制**（EFT 的 CursorSwitcher 会重新锁回去）；面板关闭时精确还原。
+- 开关与 Esc 统一走新的 `SetPanelVisible(bool)`，日志追加 `cursor=free|restored`。
+- 顺手修掉一个既存缺陷：原来开关分支里 `return;` 会把 `MinProfiler.EndUpdate()` 跳过，导致 Begin/End 不成对；现在改成 `if / else if` 顺序执行，EndUpdate 一定跑到。
+- `OnDestroy` 里补 `ReleaseCursor()`，退出/卸载不留「指针是自由的」这种脏状态。
+- 没有做输入屏蔽：免费版同样只接管指针、不拦射击，实测局内没有误开火，保持与免费版一致的行为。
+
+**产物（同一版本号 0.1.17，未发版，直接覆盖）**：
+
+| 文件 | 体积 | sha8 |
+| --- | --- | --- |
+| `bin\Release\SENTINEL.Min.dll` | **210,944 B** | **`ACAFE68B`** |
+| `installer\src-tauri\payload\payload.zip` | 146,669 B | 内嵌 dll 与仓库产物一致（`acafe68b`），服务端 `package.json` = 0.1.17 |
+| `installer\dist\SENTINEL-MIN-Setup.exe` | **3,090,432 B** | **`11F34C8E`**（ASCII `0.1.17` ×1 / `0.1.16` ×0） |
+
+dll 元数据里已出现 `lockState`（get+set）、`set_visible`、`CursorLockMode`、`ApplyCursor`、`ReleaseCursor` —— 说明接管代码确实编进去了（上一版这些串一个都没有）。
+
+**验收口径**：局内开面板 → 指针要能自由移动并点中按钮；关面板 → 指针恢复成「隐形且锁中心」的原状，能正常转视角开火。日志里应出现 `[MIN] panel shown cursor=free` 与 `[MIN] panel hidden cursor=restored`。

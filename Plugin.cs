@@ -76,20 +76,67 @@ namespace SentinelMin
             TickAutoSpawn();
             if (Input.GetKeyDown(_toggleKey.Value))
             {
-                _panel.Visible = !_panel.Visible;
-                UI.MinAudio.Play(_panel.Visible ? UI.MinSound.Primary : UI.MinSound.Close);
-                if (!_panel.Visible) _panel.Flush();
-                Log.LogInfo("[MIN] panel " + (_panel.Visible ? "shown" : "hidden"));
+                SetPanelVisible(!_panel.Visible);
+            }
+            else if (_panel.Visible && Input.GetKeyDown(KeyCode.Escape))
+            {
+                SetPanelVisible(false);
+            }
+
+            // 局内 EFT 会把指针锁在屏幕中央（CursorSwitcher → CursorLockMode.Locked），
+            // 纯 IMGUI 面板此时拿到的鼠标坐标永远停在屏幕中心，右侧面板的按钮根本点不到。
+            // 面板可见期间每帧守护指针：看得见、不锁定；关闭时精确还原进图前的状态。
+            ApplyCursor();
+
+            Core.MinProfiler.EndUpdate();
+        }
+
+        private void SetPanelVisible(bool visible)
+        {
+            _panel.Visible = visible;
+            UI.MinAudio.Play(visible ? UI.MinSound.Primary : UI.MinSound.Close);
+            if (!visible) _panel.Flush();
+            ApplyCursor();
+            Log.LogInfo("[MIN] panel " + (visible ? "shown" : "hidden")
+                        + " cursor=" + (visible ? "free" : "restored"));
+        }
+
+        private bool _cursorCaptured;
+        private bool _savedCursorVisible;
+        private CursorLockMode _savedCursorLockMode;
+
+        /// <summary>
+        /// 面板可见 → 接管鼠标（首次接管时记下原状态）；面板不可见 → 还原。
+        /// 每帧都要调：EFT 的 CursorSwitcher 与别的 mod 都会重新锁指针，
+        /// 只在打开的那一帧设一次会被立刻锁回去（免费版 MenuRenderer.KeepCursor 同理）。
+        /// </summary>
+        private void ApplyCursor()
+        {
+            if (_panel == null) return;
+
+            if (_panel.Visible)
+            {
+                if (!_cursorCaptured)
+                {
+                    _savedCursorVisible = Cursor.visible;
+                    _savedCursorLockMode = Cursor.lockState;
+                    _cursorCaptured = true;
+                }
+
+                if (!Cursor.visible) Cursor.visible = true;
+                if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
                 return;
             }
 
-            if (_panel.Visible && Input.GetKeyDown(KeyCode.Escape))
-            {
-                _panel.Visible = false;
-                _panel.Flush();
-            }
+            ReleaseCursor();
+        }
 
-            Core.MinProfiler.EndUpdate();
+        private void ReleaseCursor()
+        {
+            if (!_cursorCaptured) return;
+            _cursorCaptured = false;
+            Cursor.visible = _savedCursorVisible;
+            Cursor.lockState = _savedCursorLockMode;
         }
 
         /// <summary>进图时初始化行为 AI，退图时清缓存；顺便把生成结果打到日志里。</summary>
@@ -165,6 +212,14 @@ namespace SentinelMin
 
         private void OnDestroy()
         {
+            try
+            {
+                ReleaseCursor();
+            }
+            catch
+            {
+            }
+
             try
             {
                 Core.CompatLedger.WriteReport("shutdown");
