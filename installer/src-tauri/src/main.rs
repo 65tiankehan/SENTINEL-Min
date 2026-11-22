@@ -74,20 +74,32 @@ fn normalize_root(input: &str) -> PathBuf {
 }
 
 /// BigBrain 的放置方式有好几种（子目录、平铺 dll、目录名带版本号），
-/// 只要 `plugins` 下一层能翻到 `DrakiaXYZ-BigBrain.dll` 就算有。
+/// 只要 `plugins` 往下几层能翻到 `DrakiaXYZ-BigBrain.dll` 就算有。
 /// 运行期我们是按程序集名找的，所以这里也必须宽松，否则会出现
 /// 「装好了 BigBrain、安装器却提示没检测到」的误报。
+///
+/// 2026-11-22 修：原实现用 `depth_left` 计数，但它是**每弹出一个目录就减一**，
+/// 不是每下一层减一 —— plugins 下一共有 4 个子目录时，第 3 个之后全部 `continue`，
+/// 于是 `DrakiaXYZ-BigBrain` 根本没被翻开，用户装好了也报「未检测到」。
+/// 现在改成显式的 (目录, 层深) 队列，层深按父目录 +1。
 fn has_bigbrain_anywhere(root: &Path) -> bool {
+    const MAX_DEPTH: u32 = 4;
+    const MAX_DIRS: usize = 4096;
+
     let plugins = root.join("BepInEx/plugins");
     if !plugins.is_dir() {
         return false;
     }
-    let mut stack = vec![plugins];
-    let mut depth_left = 3;
-    while let Some(dir) = stack.pop() {
-        if depth_left == 0 {
+
+    let mut stack: Vec<(PathBuf, u32)> = vec![(plugins, 0)];
+    let mut visited = 0usize;
+
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > MAX_DEPTH || visited >= MAX_DIRS {
             continue;
         }
+        visited += 1;
+
         let Ok(entries) = fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
             let path = entry.path();
@@ -101,10 +113,9 @@ fn has_bigbrain_anywhere(root: &Path) -> bool {
                     return true;
                 }
             } else if path.is_dir() {
-                stack.push(path);
+                stack.push((path, depth + 1));
             }
         }
-        depth_left -= 1;
     }
     false
 }
@@ -423,3 +434,31 @@ fn apply_window_rounding(app: &tauri::AppHandle) {
 
 #[cfg(not(windows))]
 fn apply_window_rounding(_app: &tauri::AppHandle) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 真机回归：这个目录是用户现场（BigBrain 装在 plugins\DrakiaXYZ-BigBrain\ 下），
+    /// 上一版正因为目录计数写错而报「未检测到」。目录不存在时不判失败，换个机器也能跑。
+    #[test]
+    fn detects_bigbrain_in_real_spt_tree() {
+        let root = Path::new(r"E:\EFT");
+        if !root.join("BepInEx/plugins").is_dir() {
+            return;
+        }
+        assert!(
+            has_bigbrain_anywhere(root),
+            "有 BepInEx/plugins 却翻不到 DrakiaXYZ-BigBrain.dll，说明遍历仍有缺陷"
+        );
+    }
+
+    /// 空目录 / 没有 BigBrain 的树必须返回 false，别把「什么都没装」也放过。
+    #[test]
+    fn missing_bigbrain_is_false() {
+        let base = std::env::temp_dir().join("sentinel-min-detect-test");
+        let plugins = base.join("BepInEx/plugins/SomeMod");
+        fs::create_dir_all(&plugins).unwrap();
+        assert!(!has_bigbrain_anywhere(&base));
+        let _ = fs::remove_dir_all(&base);
+    }
+}

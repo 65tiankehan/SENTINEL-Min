@@ -459,3 +459,40 @@ dll 内 `IBotGame, Assembly-CSharp` 出现 2 次；`EFT.IBotGame` 仍出现 1 �
 dll 元数据里已出现 `lockState`（get+set）、`set_visible`、`CursorLockMode`、`ApplyCursor`、`ReleaseCursor` —— 说明接管代码确实编进去了（上一版这些串一个都没有）。
 
 **验收口径**：局内开面板 → 指针要能自由移动并点中按钮；关面板 → 指针恢复成「隐形且锁中心」的原状，能正常转视角开火。日志里应出现 `[MIN] panel shown cursor=free` 与 `[MIN] panel hidden cursor=restored`。
+## 0.1.17 续 · 安装器误报「未检测到 BigBrain」
+
+**现象（用户真机，2026-11-22 22:30）**：`E:\EFT\BepInEx\plugins\DrakiaXYZ-BigBrain\DrakiaXYZ-BigBrain.dll` 明明在（43 KB，2026-08-02），安装器第二页仍显示「未检测到 BigBrain（保镖能生成但不会动）」。
+
+**根因**：`installer\src-tauri\src\main.rs` 的 `has_bigbrain_anywhere` 用深度受限遍历，但把「剩余层数」写成了**剩余目录数**：
+
+```rust
+let mut depth_left = 3;
+while let Some(dir) = stack.pop() {
+    if depth_left == 0 { continue; }   // 弹出第 4 个目录起，后面全部 continue
+    ...
+    depth_left -= 1;                    // 每弹一个目录就减一，不是每下一层减一
+}
+```
+
+`plugins` 下有 4 个子目录（`DrakiaXYZ-BigBrain`、`SkyShieldTrainer`、`SkyShieldTrainer.Pro`、`spt`），栈是后进先出：先处理 `plugins` 本身，然后把 4 个子目录压栈，接着只够处理 3 个就归零，`DrakiaXYZ-BigBrain` 通常排在最前压栈、最后弹出 —— **根本没被翻开**，于是恒报「未检测到」。
+
+**改法**：换成显式的 `(目录, 层深)` 栈，层深按父目录 +1，上限 4 层、最多扫 4096 个目录（防目录风暴），其余逻辑不变。
+
+**验证（真机跑测试，不靠肉眼）**：在 `main.rs` 末尾加 `#[cfg(test)] mod tests`，其中 `detects_bigbrain_in_real_spt_tree` 直接对 `E:\EFT` 这个真实目录调用被修的函数（目录不存在时跳过，换机器也能跑）；`missing_bigbrain_is_false` 保证空树仍返回 false。
+
+```
+cargo test --release --offline
+running 2 tests
+test tests::missing_bigbrain_is_false ... ok
+test tests::detects_bigbrain_in_real_spt_tree ... ok
+test result: ok. 2 passed; 0 failed
+```
+
+**产物（版本号仍 0.1.17，安装器外壳单独重出；唯一编译警告是既有的 `server_mod_dir` 未使用）**：
+
+| 文件 | 体积 | sha8 |
+| --- | --- | --- |
+| `installer\dist\SENTINEL-MIN-Setup.exe` | **3,090,432 B** | **`99C42058`**（ASCII `0.1.17` ×1 / `0.1.16` ×0） |
+| `installer\dist\SENTINEL-MIN-Setup.zip` | 1,432,685 B | **`4CEB9659`** |
+
+**验收口径**：打开新安装器、目录选 `E:\EFT` → 第二页该项应为绿色「已就绪」，不再出现「未检测到 BigBrain」。面板与 dll 未改动，无需重装 mod。
