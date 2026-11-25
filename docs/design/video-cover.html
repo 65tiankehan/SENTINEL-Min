@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SENTINEL 视频封面</title>
+<style>
+  /* ============================================================
+     SENTINEL 视频封面（1920×1080）
+     - 纯 HTML/CSS/SVG，无外部图片，改文案只改 HTML，改色只改 :root
+     - 渲染：msedge --headless=new --window-size=1920,1080 --screenshot
+     - 三个变体：?p=min（默认）| ?p=free | ?p=family
+     ============================================================ */
+  :root{
+    --amber:#ff9a0a;
+    --amber-2:#ff7a00;
+    --amber-deep:#d95600;
+    --cyan:#64d2ff;
+    --blue:#0a84ff;
+    --ink:#0a0b0e;
+    --card:#191b20;
+    --card-2:#212429;
+    --row:#2a2e35;
+    --line:rgba(255,255,255,.08);
+    --text:#f2f4f8;
+    --muted:#8d939e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden}
+  body{
+    font-family:"Segoe UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:var(--text);
+    background:var(--ink);
+    position:relative;
+  }
+  /* 背景：底色 + 两团光 + 细网格 */
+  .bg{position:absolute;inset:0;background:
+      radial-gradient(1100px 700px at 12% -10%,rgba(255,154,10,.20),transparent 62%),
+      radial-gradient(900px 620px at 96% 108%,rgba(10,132,255,.16),transparent 60%),
+      radial-gradient(700px 500px at 60% 40%,rgba(255,122,0,.06),transparent 70%),
+      linear-gradient(160deg,#0c0d11 0%,#08090c 55%,#0a0b0f 100%);}
+  .grid{position:absolute;inset:0;opacity:.5;
+      background-image:linear-gradient(to right,rgba(255,255,255,.035) 1px,transparent 1px),
+                       linear-gradient(to bottom,rgba(255,255,255,.035) 1px,transparent 1px);
+      background-size:64px 64px;
+      mask-image:radial-gradient(120% 90% at 30% 30%,#000 40%,transparent 78%);
+      -webkit-mask-image:radial-gradient(120% 90% at 30% 30%,#000 40%,transparent 78%);}
+  .vignette{position:absolute;inset:0;background:radial-gradient(120% 120% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+
+  .stage{position:absolute;inset:0;display:grid;grid-template-columns:1010px 1fr;align-items:center;padding:0 0 0 96px}
+
+  /* ---------- 左：品牌与文案 ---------- */
+  .left{padding-right:24px}
+  .eyebrow{display:flex;align-items:center;gap:14px;font-size:20px;letter-spacing:.28em;color:var(--muted);text-transform:uppercase}
+  .eyebrow .dot{width:10px;height:10px;border-radius:50%;background:var(--amber);box-shadow:0 0 18px 2px rgba(255,154,10,.75)}
+  .eyebrow b{color:var(--amber);font-weight:600;letter-spacing:.28em}
+
+  .brand{display:flex;align-items:center;gap:26px;margin-top:34px}
+  .mark{width:122px;height:122px;border-radius:28px;overflow:hidden;flex:0 0 auto;
+        box-shadow:0 26px 60px -18px rgba(255,122,0,.75),0 2px 0 rgba(255,255,255,.14) inset}
+  .mark svg{display:block;width:100%;height:100%}
+
+  h1{font-size:104px;line-height:1.02;font-weight:700;letter-spacing:.01em}
+  h1 .thin{font-weight:300;color:#dfe4ec}
+  .tag{margin-top:18px;font-size:32px;color:#ffd9a8;font-weight:500;letter-spacing:.02em}
+
+  .list{margin-top:40px;display:flex;flex-direction:column;gap:20px}
+  .li{display:flex;align-items:center;gap:18px;font-size:29px;color:#d7dce5}
+  .li .sq{width:12px;height:12px;border-radius:3px;background:var(--amber);box-shadow:0 0 14px rgba(255,154,10,.6);flex:0 0 auto}
+  .li b{color:#fff;font-weight:600}
+  .li span{color:var(--muted);font-size:24px}
+
+  .chips{margin-top:44px;display:flex;gap:12px;align-items:center}
+  .chip{font-size:21px;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+        background:rgba(255,255,255,.045);color:#cfd5df;letter-spacing:.02em}
+  .chip.hot{border-color:rgba(255,154,10,.55);background:rgba(255,154,10,.14);color:#ffd9a8;font-weight:600}
+
+  .cta{margin-top:46px;display:inline-flex;align-items:center;gap:18px}
+  .play{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;
+        background:linear-gradient(180deg,#ffb340,#f2760a);box-shadow:0 18px 44px -12px rgba(255,122,0,.85)}
+  .play i{display:block;width:0;height:0;border-left:22px solid #1a1206;border-top:14px solid transparent;border-bottom:14px solid transparent;margin-left:6px}
+  .cta .t1{font-size:30px;font-weight:600}
+  .cta .t2{font-size:21px;color:var(--muted);margin-top:4px;letter-spacing:.04em}
+
+  /* ---------- 右：面板仿真 ---------- */
+  .right{display:flex;justify-content:center;align-items:center}
+  .panel{width:760px;border-radius:26px;background:linear-gradient(180deg,#1b1e23,#121418);
+          border:1px solid rgba(255,255,255,.09);
+          box-shadow:0 50px 120px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03) inset,0 30px 90px -40px rgba(255,154,10,.45);
+          padding:24px 22px 18px;transform:rotate(-1.2deg)}
+  .p-head{display:flex;align-items:center;gap:14px;padding:2px 4px 16px}
+  .p-mark{width:46px;height:46px;border-radius:12px;overflow:hidden;flex:0 0 auto;box-shadow:0 10px 24px -8px rgba(255,122,0,.8)}
+  .p-mark svg{display:block;width:100%;height:100%}
+  .p-name{font-size:23px;font-weight:700;letter-spacing:.06em}
+  .p-sub{font-size:14px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
+  .p-ver{margin-left:auto;font-size:14px;color:var(--muted)}
+  .p-tabs{display:flex;gap:6px;padding:0 2px 12px}
+  .p-tabs div{flex:1;text-align:center;font-size:16px;padding:9px 0;border-radius:9px;color:#aab0ba;background:rgba(255,255,255,.05)}
+  .p-tabs div.on{color:#fff;background:rgba(255,255,255,.13);box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
+  .p-grant{display:flex;gap:8px;margin-bottom:12px}
+  .p-grant .go{flex:1;text-align:center;padding:16px 0;border-radius:12px;font-size:20px;font-weight:600;color:#fff;
+      background:linear-gradient(180deg,#2f9bff,#0a6fe0);box-shadow:0 14px 30px -14px rgba(10,132,255,.9)}
+  .p-grant .all{width:86px;text-align:center;padding:16px 0;border-radius:12px;font-size:18px;color:#cfd5df;background:rgba(255,255,255,.08)}
+  .p-subtabs{display:flex;gap:4px;margin-bottom:10px;padding:0 1px}
+  .p-subtabs div{flex:1;text-align:center;font-size:14px;padding:8px 0;border-radius:8px;color:#9aa0aa}
+  .p-subtabs div.on{color:#ffd9a8;background:rgba(255,154,10,.16);border:1px solid rgba(255,154,10,.34)}
+  .p-meta{display:flex;justify-content:space-between;font-size:14px;color:#7f8590;padding:2px 4px 10px}
+  .rows{display:flex;flex-direction:column;gap:9px}
+  .row{display:flex;align-items:center;gap:12px;background:var(--row);border-radius:11px;padding:11px 12px}
+  .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:15px;font-weight:700;color:#0c0d10;flex:0 0 auto}
+  .rn{font-size:18px;font-weight:600}
+  .rh{font-size:13px;color:#8f959f;margin-top:2px}
+  .pills{margin-left:auto;display:flex;gap:5px}
+  .pills span{font-size:13px;color:#c3c9d3;background:rgba(255,255,255,.07);border-radius:7px;padding:5px 8px}
+  .pills span.on{color:#fff;background:rgba(10,132,255,.55)}
+  .p-foot{display:flex;justify-content:space-between;font-size:13px;color:#787e88;padding:14px 4px 2px}
+  .p-foot b{color:#a9afba;font-weight:600}
+
+  /* 家族变体：三条产品线卡片（不画假面板，免得和真实 UI 不一致） */
+  .suite{display:none;flex-direction:column;gap:20px;width:760px}
+  .suite.on{display:flex}
+  .panel.off{display:none}
+  .scard{position:relative;display:flex;align-items:center;gap:20px;padding:26px 26px 26px 30px;border-radius:20px;
+         background:linear-gradient(180deg,#1b1e23,#121418);border:1px solid rgba(255,255,255,.09);
+         box-shadow:0 30px 70px -34px rgba(0,0,0,.9)}
+  .scard::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:4px;background:var(--sc)}
+  .scard .badge{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:26px;font-weight:700;color:#0c0d10;background:var(--sc);flex:0 0 auto}
+  .scard .sname{font-size:26px;font-weight:700;letter-spacing:.02em}
+  .scard .sdesc{font-size:17px;color:#98a0ab;margin-top:6px}
+  .scard .sver{margin-left:auto;font-size:17px;color:#cfd5df;background:rgba(255,255,255,.07);border-radius:999px;padding:8px 14px;flex:0 0 auto}
+  /* ---------- 底部条 ---------- */
+  .bottom{position:absolute;left:96px;right:96px;bottom:44px;display:flex;align-items:center;justify-content:space-between;
+          padding-top:20px;border-top:1px solid var(--line);font-size:22px;color:#98a0ad;letter-spacing:.03em}
+  .bottom .l{display:flex;align-items:center;gap:14px}
+  .bottom .k{color:var(--amber);font-weight:600}
+  .bottom .r{display:flex;align-items:center;gap:12px;color:#7f8794;font-size:19px}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="grid"></div><div class="vignette"></div>
+
+  <div class="stage">
+    <div class="left">
+      <div class="eyebrow"><span class="dot"></span><b>Official</b><span id="eyebrow">官方使用演示</span></div>
+
+      <div class="brand">
+        <div class="mark">
+          <!-- 与 installer/src-tauri/icons 同族的 squircle + M -->
+          <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ff9a0a"/><stop offset="46%" stop-color="#ff7a00"/><stop offset="100%" stop-color="#d95600"/>
+              </linearGradient>
+              <linearGradient id="g2" x1="120" y1="0" x2="820" y2="980" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ffc266" stop-opacity="0.32"/><stop offset="58%" stop-color="#ffc266" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                <stop offset="52%" stop-color="#331200" stop-opacity="0"/><stop offset="100%" stop-color="#331200" stop-opacity="0.28"/>
+              </linearGradient>
+              <linearGradient id="g4" x1="512" y1="300" x2="512" y2="720" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff6ea"/>
+              </linearGradient>
+            </defs>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g1)"/>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g2)"/>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g3)"/>
+            <path d="M352 700 V324 L512 622 L672 324 V700" fill="none" stroke="url(#g4)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="title">SENTINEL <span class="thin">MIN</span></h1>
+        </div>
+      </div>
+
+      <div class="tag" id="tag">撤离塔科夫 · 单机增强 · 装上就能用</div>
+
+      <div class="list" id="list">
+        <div class="li"><span class="sq"></span><div><b>F7 一按就出</b><span>　四个页签，四种语言</span></div></div>
+        <div class="li"><span class="sq"></span><div><b>保镖跟着你</b><span>　绕角、边跑边打、自己包扎</span></div></div>
+        <div class="li"><span class="sq"></span><div><b>一键发物资</b><span>　医疗 / 食品 / 弹药 / 手雷 / 贵重</span></div></div>
+      </div>
+
+      <div class="chips" id="chips">
+        <span class="chip hot" id="ver">v0.1.18</span>
+        <span class="chip">SPT 4.1.6</span>
+        <span class="chip">BepInEx 5.4.23</span>
+        <span class="chip">EFT 0.16.9.x</span>
+      </div>
+
+      <div class="cta">
+        <div class="play"><i></i></div>
+        <div>
+          <div class="t1" id="cta1">使用演示 · 完整流程</div>
+          <div class="t2" id="cta2">从安装到局内实操，全程实录</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="p-head">
+          <div class="p-mark">
+            <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="pg1" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#ff9a0a"/><stop offset="46%" stop-color="#ff7a00"/><stop offset="100%" stop-color="#d95600"/>
+                </linearGradient>
+                <linearGradient id="pg2" x1="512" y1="300" x2="512" y2="720" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff6ea"/>
+                </linearGradient>
+              </defs>
+              <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#pg1)"/>
+              <path d="M352 700 V324 L512 622 L672 324 V700" fill="none" stroke="url(#pg2)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="p-name" id="pname">SENTINEL MIN</div>
+            <div class="p-sub" id="psub">SPT 4.1.6 · 本地 PvE · v0.1.18</div>
+          </div>
+          <div class="p-ver">F7</div>
+        </div>
+
+        <div class="p-tabs" id="ptabs">
+          <div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div>
+        </div>
+
+        <div class="p-grant">
+          <div class="go" id="pgo">发放到背包</div><div class="all">全选</div>
+        </div>
+
+        <div class="p-subtabs" id="psubtabs">
+          <div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div>
+        </div>
+
+        <div class="p-meta"><span id="pmeta-l">常用弹药</span><span id="pmeta-r">1 组 = 120 发</span></div>
+
+        <div class="rows" id="prows"></div>
+
+        <div class="p-foot"><span>SPT <b>4.1.6</b></span><span><b>社区 KOOK</b></span><span>F7 收起</span></div>
+      </div>
+
+      <div class="suite" id="suite">
+        <div class="scard" style="--sc:#ff9a0a"><div class="badge">S</div>
+          <div><div class="sname">SENTINEL</div><div class="sdesc">完整面板 · F8 呼出 · 战利品透视与保镖</div></div>
+          <div class="sver">3.6.8</div></div>
+        <div class="scard" style="--sc:#ff7a00"><div class="badge">M</div>
+          <div><div class="sname">SENTINEL MIN</div><div class="sdesc">轻量三件事 · F7 呼出 · 四个页签四种语言</div></div>
+          <div class="sver">0.1.18</div></div>
+        <div class="scard" style="--sc:#64d2ff"><div class="badge">L</div>
+          <div><div class="sname">SENTINELLink</div><div class="sdesc">跨服好友 · 私聊 · 世界频道注入原生聊天</div></div>
+          <div class="sver">0.1.0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="l"><span>官方频道</span><span class="k" id="kook">kook.vip/nvTaEr</span></div>
+    <div class="r"><span id="footr">SENTINEL MIN · 0.1.18</span></div>
+  </div>
+
+<script>
+/* 三个变体共用一套排版，只换文案与右侧面板内容 */
+const variants = {
+  min: {
+    eyebrow: '官方使用演示',
+    title: 'SENTINEL <span class="thin">MIN</span>',
+    tag: '撤离塔科夫 · 单机增强 · 装上就能用',
+    list: [
+      ['F7 一按就出', '四个页签，四种语言'],
+      ['保镖跟着你', '绕角、边跑边打、自己包扎'],
+      ['一键发物资', '医疗 / 食品 / 弹药 / 手雷 / 贵重']
+    ],
+    ver: 'v0.1.18',
+    cta1: '使用演示 · 完整流程', cta2: '从安装到局内实操，全程实录',
+    pname: 'SENTINEL MIN', psub: 'SPT 4.1.6 · 本地 PvE · v0.1.18',
+    tabs: ['保镖', '玩家', '维修', '设置'], tabOn: 1,
+    subtabs: ['医疗', '食品', '弹药', '手雷', '贵重'], subOn: 2,
+    metaL: '常用弹药', metaR: '1 组 = 120 发',
+    kook: 'kook.vip/nvTaEr', footr: 'SENTINEL MIN · 0.1.18',
+    rows: [
+      ['545', '#ff9a0a', '5.45×39 BS', '穿透 51，AK 系万金油', '3'],
+      ['556', '#6b7bff', '5.56×45 M855A1', '穿透 47，M4 系首选', '2'],
+      ['762', '#3ecf8e', '7.62×39 BP', '穿透 47，性价比之王', '2'],
+      ['919', '#64d2ff', '9×19 AP 6.3', '穿透 30，手枪打硬甲', '1']
+    ]
+  },
+  family: {
+    eyebrow: '官方使用演示',
+    title: 'SENTINEL <span class="thin">SUITE</span>',
+    tag: '一整套：完整面板 · 轻量面板 · 跨服联机',
+    list: [
+      ['SENTINEL', '完整面板，F8 呼出'],
+      ['SENTINEL MIN', '轻量三件事，F7 呼出'],
+      ['SENTINELLink', '跨服好友与世界频道']
+    ],
+    ver: 'v3.6.8 / v0.1.18',
+    cta1: '全家桶演示', cta2: '同一天装完，同一套主题',
+    pname: 'SENTINEL SUITE', psub: 'SPT 4.1.6 · 三件套 · 同一套主题',
+    tabs: ['面板', '轻量', '联机', '设置'], tabOn: 0,
+    subtabs: ['面板', '保镖', '医疗', '战利品', '联机'], subOn: 0,
+    metaL: '三条产品线', metaR: '共用主题与语言',
+    kook: 'kook.vip/nvTaEr', footr: 'SENTINEL SUITE · 3.6.8 + 0.1.18',
+    rows: [
+      ['S', '#ff9a0a', 'SENTINEL 3.6.8', '完整面板 / 48 条补丁', '3'],
+      ['M', '#ff7a00', 'SENTINEL MIN 0.1.18', '轻量面板 / 四页签', '2'],
+      ['L', '#64d2ff', 'SENTINELLink 0.1.0', '跨服好友 / 世界频道', '2'],
+      ['T', '#3ecf8e', '共用', '主题 / 语言 / 快捷键', '1']
+    ]
+  }
+};
+
+const key = (new URLSearchParams(location.search).get('p') || 'min').toLowerCase();
+const v = variants[key] || variants.min;
+
+document.getElementById('eyebrow').textContent = v.eyebrow;
+document.getElementById('title').innerHTML = v.title;
+document.getElementById('tag').textContent = v.tag;
+document.getElementById('list').innerHTML = v.list.map(function (r) {
+  return '<div class="li"><span class="sq"></span><div><b>' + r[0] + '</b><span>　' + r[1] + '</span></div></div>';
+}).join('');
+document.getElementById('ver').textContent = v.ver;
+document.getElementById('cta1').textContent = v.cta1;
+document.getElementById('cta2').textContent = v.cta2;
+document.getElementById('pname').textContent = v.pname;
+document.getElementById('psub').textContent = v.psub;
+document.getElementById('ptabs').innerHTML = v.tabs.map(function (t, i) {
+  return '<div' + (i === v.tabOn ? ' class="on"' : '') + '>' + t + '</div>';
+}).join('');
+document.getElementById('psubtabs').innerHTML = v.subtabs.map(function (t, i) {
+  return '<div' + (i === v.subOn ? ' class="on"' : '') + '>' + t + '</div>';
+}).join('');
+document.getElementById('pmeta-l').textContent = v.metaL;
+document.getElementById('pmeta-r').textContent = v.metaR;
+document.getElementById('kook').textContent = v.kook;
+document.getElementById('footr').textContent = v.footr;
+if (key === 'family') {
+  document.querySelector('.panel').classList.add('off');
+  document.getElementById('suite').classList.add('on');
+}
+document.getElementById('prows').innerHTML = v.rows.map(function (r) {
+  // 真实面板是单选：一行只亮当前那一档，别把 ×3 ×2 ×1 一起点亮
+  var pills = [3, 2, 1, 0].map(function (n) {
+    var on = n === Number(r[4]);
+    return '<span' + (on ? ' class="on"' : '') + '>×' + n + '</span>';
+  }).join('');
+  return '<div class="row"><div class="ic" style="background:' + r[1] + '">' + r[0] + '</div>' +
+         '<div><div class="rn">' + r[2] + '</div><div class="rh">' + r[3] + '</div></div>' +
+         '<div class="pills">' + pills + '</div></div>';
+}).join('');
+</script>
+</body>
+</html>
