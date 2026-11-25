@@ -17,6 +17,9 @@ namespace SentinelMin.UI
     {
         private const float PanelWidth = MinTheme.PanelWidth;
 
+        /// <summary>官方 KOOK 频道。安装器与面板共用同一地址（统一源头）。</summary>
+        private const string CommunityUrl = "https://kook.vip/nvTaEr";
+
         public bool Visible;
 
         private readonly Core.MinSettings _settings;
@@ -230,10 +233,12 @@ namespace SentinelMin.UI
                 rows = 6f * MinTheme.RowHeight + 18f + 4f * MinTheme.RowHeight + 18f;
             }
 
-            // 设置页的语言行是「标题 + 四段」，比普通行高 14px
+            // 设置页的语言行是「标题 + 四段」，比普通行高 14px；社区卡片也要算进去
             if (tab == 3)
             {
                 rows += LanguageRowExtra;
+                groupTitle += 26f;
+                rows += MinTheme.RowHeight + 18f;
             }
 
             return header + tabs + actions + groupTitle + rows + footer;
@@ -263,8 +268,8 @@ namespace SentinelMin.UI
             float brandW = 32f + 9f + nameW;
             float brandX = cx - brandW * 0.5f;
             var mark = new Rect(brandX, y + 18f, 32f, 32f);
-            MinDraw.Round(mark, new Color32(243, 201, 119, 255), 10f);
-            MinDraw.Text(mark, "S", 15, new Color32(59, 42, 5, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+            MinDraw.Round(mark, new Color32(255, 154, 10, 255), 10f);
+            MinDraw.Text(mark, "M", 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             MinDraw.Text(new Rect(brandX + 41f, y + 18f, nameW + 2f, 32f), Shared.BuildInfo.ProductName, 16,
                 MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
 
@@ -774,6 +779,8 @@ namespace SentinelMin.UI
                 }
             });
 
+            GroupTitle(panel, ref y, L("社区", "Community", "コミュニティ", "Сообщество"), string.Empty);
+            y = Card(panel, y, 1, (row, rowY) => LinkRow(panel, rowY));
             // 语言行多出来的 14px 在这里吃掉，卡片高度按 RowCount 算的那部分不受影响
             return y + 0f;
         }
@@ -898,6 +905,34 @@ namespace SentinelMin.UI
             return rows == 3 ? LanguageRowExtra : 0f;
         }
 
+        /// <summary>
+        /// 单行外链（KOOK 频道）：整行可点，右侧另给一个明确按钮 ——
+        /// 只留整行热区时用户会当成纯文字，点了没反应就以为坏了。
+        /// </summary>
+        private void LinkRow(Rect panel, float y)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+
+            MinDraw.Chip(new Rect(x + 14f, y + 15f, 28f, 28f), MinTheme.Cyan, "K");
+            MinDraw.Text(new Rect(x + 54f, y + 11f, width - 150f, 18f),
+                L("加入 KOOK 频道", "Join the KOOK channel", "KOOK に参加", "Вступить в KOOK"),
+                13, MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            MinDraw.Text(new Rect(x + 54f, y + 30f, width - 150f, 14f), "kook.vip/nvTaEr", 10,
+                MinTheme.LabelSecondary);
+
+            bool open = MinDraw.Ghost(new Rect(x + width - 86f, y + 12f, 74f, 30f),
+                L("打开", "Open", "開く", "Открыть"));
+            if (!open)
+            {
+                open = MinDraw.TapRow(new Rect(x, y + 11f, width - 100f, MinTheme.RowHeight - 22f), false);
+            }
+
+            if (!open) return;
+
+            OpenCommunity();
+        }
+
         private static void Toggle(Rect panel, float y, Color accent, string glyph,
             string title, string hint, ref bool value)
         {
@@ -1000,15 +1035,39 @@ namespace SentinelMin.UI
             return Time.realtimeSinceStartup - _statusFlash < (_statusBad ? 8f : 3.5f) ? _statusText : ready;
         }
 
-        private static void DrawFooter(Rect panel, float y)
+        /// <summary>
+        /// 页脚：SPT 版本 / 社区入口 / 关闭提示。
+        /// 社区放页脚是因为它跟当前页签无关 —— 四个页签都能看到，且不占设置页的行。
+        /// </summary>
+        private void DrawFooter(Rect panel, float y)
         {
             float x = panel.x + 20f;
             float width = panel.width - 40f;
-            MinDraw.Text(new Rect(x, y, width * 0.5f, 16f), "SPT " + Shared.BuildInfo.SptVersion, 10,
+            float third = width / 3f;
+
+            MinDraw.Text(new Rect(x, y, third, 16f), "SPT " + Shared.BuildInfo.SptVersion, 10,
                 MinTheme.LabelTertiary);
-            MinDraw.Text(new Rect(x + width * 0.5f, y, width * 0.5f, 16f),
+
+            var link = new Rect(x + third, y, third, 16f);
+            MinDraw.Text(link, L("社区 KOOK", "KOOK", "KOOK", "KOOK"), 10,
+                MinTheme.LabelSecondary, TextAnchor.MiddleCenter);
+            if (MinDraw.TapRow(link, false))
+            {
+                OpenCommunity();
+            }
+
+            MinDraw.Text(new Rect(x + third * 2f, y, third, 16f),
                 L("F7 收起", "F7 to hide", "F7 で閉じる", "F7 — скрыть"), 10,
                 MinTheme.LabelTertiary, TextAnchor.MiddleRight);
+        }
+
+        /// <summary>打开官方频道：安装器与面板共用一个地址，别处不再散落联系方式。</summary>
+        private void OpenCommunity()
+        {
+            try { Application.OpenURL(CommunityUrl); } catch { }
+            Flash(L("已在浏览器打开频道", "Opened the channel in your browser",
+                "ブラウザでチャンネルを開きました", "Канал открыт в браузере"));
+            MinAudio.Play(MinSound.Tap);
         }
     }
 }

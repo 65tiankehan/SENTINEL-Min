@@ -19,8 +19,7 @@
     display:flex;flex-direction:column;overflow:hidden}
   .bar{height:42px;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--sep);
     background:rgba(28,28,30,.94)}
-  .mark{width:21px;height:21px;border-radius:7px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
-    color:#1a1200;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .mark{width:21px;height:21px;border-radius:7px;display:block;object-fit:contain}
   .bar b{font-size:12.5px;letter-spacing:.4px}
   .bar .ver{margin-left:auto;font-size:11px;color:var(--label3)}
   .bar .x{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;
@@ -33,9 +32,10 @@
   .sub{font-size:12px;color:var(--label2);margin:0;line-height:1.5}
   .hint{font-size:11px;color:var(--label3);line-height:1.45}
   .hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:6px 0}
-  .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(160deg,#ffd60a,#ff9f0a);
-    color:#1a1200;font-weight:800;font-size:24px;display:flex;align-items:center;justify-content:center;
+  .logo{width:52px;height:52px;border-radius:16px;display:block;object-fit:contain;
     box-shadow:0 10px 26px rgba(255,159,10,.24)}
+  .linkline{font-size:11px;color:var(--label3);line-height:1.5}
+  .linkline b{color:var(--cyan);font-weight:600;cursor:pointer}
   .ok{width:52px;height:52px;border-radius:26px;background:rgba(48,209,88,.16);color:var(--green);
     font-size:24px;display:flex;align-items:center;justify-content:center}
   .card{background:var(--bg3);border-radius:14px;overflow:hidden}
@@ -86,7 +86,7 @@
 <div id="app">
   <div class="win">
     <div class="bar" data-tauri-drag-region>
-      <div class="mark">S</div><b>SENTINEL MIN</b>
+      <img class="mark" src="icon.png" alt=""/><b>SENTINEL MIN</b>
       <span class="ver" id="verText">v0.1.17</span>
       <div class="x" id="btnClose">✕</div>
     </div>
@@ -95,7 +95,7 @@
     <div class="view on" id="viewIntro1">
       <div class="body">
         <div class="hero">
-          <div class="logo">S</div>
+          <img class="logo" src="icon.png" alt=""/>
           <h2>保镖，跟在你身边</h2>
           <p class="sub">给 SPT 4.1.6 的小体积版本。<br/>三件事：队友、医疗、维修；四个页签，四种语言。</p>
         </div>
@@ -123,6 +123,7 @@
             <div class="t"><b>维修强化</b><span>原版附魔 + 武器护甲耐久补满</span></div></div>
         </div>
         <div class="hint">面板在游戏里按 <b style="color:#fff">F7</b> 打开，位置和完整版 F8 菜单同一处右上角。</div>
+        <div class="linkline">有问题、想看更新公告：<b class="kook">SENTINEL MIN 频道 · kook.vip/nvTaEr</b></div>
       </div>
       <div class="foot">
         <div class="dots"><i></i><i class="on"></i><i></i></div>
@@ -186,10 +187,14 @@
           <div class="kv"><span>安装位置</span><b id="doneRoot">—</b></div>
         </div>
       </div>
-      <div class="foot"><div class="rowActions">
-        <div class="btn primary" id="openFolder">打开游戏目录</div>
-        <div class="btn ghost" id="finish">完成</div>
-      </div></div>
+      <div class="foot">
+        <div class="linkline">公告 / 更新 / 求助都在 <b class="kook">KOOK · kook.vip/nvTaEr</b></div>
+        <div class="rowActions">
+          <div class="btn primary" id="openFolder">打开游戏目录</div>
+          <div class="btn ghost" id="joinKook">加入 KOOK</div>
+          <div class="btn ghost" id="finish">完成</div>
+        </div>
+      </div>
     </div>
 
     <!-- ⑥ 卸载挽留 -->
@@ -341,6 +346,12 @@ document.getElementById("doInstall").onclick = async () => {
 document.getElementById("cancelInstall").onclick = () => show("viewReady");
 document.getElementById("openFolder").onclick = (e) => invoke("open_path", { path: e.currentTarget.dataset.root || state.root });
 document.getElementById("finish").onclick = () => invoke("close_window");
+
+// 官方频道：安装器里的所有引导入口都指向同一个地址（统一源头，别处不再散落联系方式）
+const COMMUNITY_URL = "https://kook.vip/nvTaEr";
+const openCommunity = () => { invoke("open_url", { url: COMMUNITY_URL }); };
+document.getElementById("joinKook").onclick = openCommunity;
+document.querySelectorAll(".kook").forEach((el) => { el.onclick = openCommunity; });
 
 document.getElementById("goUninstall").onclick = () => show("viewUninstall");
 document.getElementById("keepUsing").onclick = () => { if (state.detection && state.detection.installed) { show("viewReady"); } else { invoke("close_window"); } };

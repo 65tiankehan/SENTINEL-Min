@@ -521,3 +521,31 @@ squircle 连续曲率（贝塞尔控制点 235/1024 = 22.95%）、多层渐变�
 
 **待办**：重出 `SENTINEL-MIN-Setup.exe`（exe 图标是 cargo 编译时嵌入的，必须重新构建才换得掉）；
 安装器收尾页与 F7 面板加「加入 KOOK 频道 https://kook.vip/nvTaEr」入口。
+---
+
+## 0.1.17 续 · 官方频道入口（安装器 + 面板）+ 安装器重出（2026-11-25）
+
+**目标（用户原话）**：安装器更新、新图标、新引导，游戏内菜单也要引导；只动 Min，F8/F9 不碰。
+
+### 安装器（`installer/`）
+- 标题栏与引导页的品牌标记从「字母 S 方块」换成新图标本体：`installer/ui/icon.png`（68798B，来自 `src-tauri/icons/icon.png`），`.mark`/`.logo` 改为 `<img>` + `object-fit:contain`。
+- 新命令 `open_url(url)`（`src-tauri/src/main.rs`）：只放行白名单前缀 `https://kook.vip/`、`https://sentinelspt.top/`，并拒绝空格与引号（避免拼进 `cmd /C start` 被拆参数）；Windows 走 `cmd /C start "" <url>`，非 Windows 走 `xdg-open`。已注册进 `invoke_handler`。
+- 引导第 2 页加一行 `有问题、想看更新公告：SENTINEL MIN 频道 · kook.vip/nvTaEr`；完成页加「加入 KOOK」按钮 + 上方一行同款提示。所有入口共用一个 JS 常量 `COMMUNITY_URL = "https://kook.vip/nvTaEr"`，点 `.kook` 类或按钮都调 `open_url`。
+- 三视图离屏渲染已验证排版（Edge `--headless=new --window-size=520,448`）：完成页三按钮「打开游戏目录 / 加入 KOOK / 完成」在 520 宽内不换行、不裁切。
+
+### 面板（`UI/MinPanel.cs`）
+- 头部品牌角标：沙色方块 + 黑 `S` → **琥珀 `#FF9A0A` 圆角块 + 白色 `M`**（与新图标同一口径）。
+- 页脚改成三段：`SPT 4.1.6` / **`社区 KOOK`（可点）** / `F7 收起`；点中间那段走 `OpenCommunity()`（`Application.OpenURL` + 状态条提示 + 点击音）。
+- 设置页底部新增「社区」分组 + 单行卡片：`K` 图标 + 「加入 KOOK 频道」+ `kook.vip/nvTaEr` + 右侧「打开」按钮，整行也可点（只留整行热区时玩家会当成纯文字）。
+- 高度：`ContentHeight` 在 `tab == 3` 时额外加 `26 + RowHeight + 18`（组标题 + 一行卡片）；面板本来就有「超屏自动限高 + 内容区滚动」兜底，不会溢出到屏幕外。
+- 常量 `CommunityUrl = "https://kook.vip/nvTaEr"` 放在 `MinPanel` 类顶部，安装器与面板共用同一地址。
+
+### 产物与自检
+- `bin/Release/SENTINEL.Min.dll` **211,968B / sha8 `20B500A3`**（UTF-16 内含 `KOOK`×6、`kook.vip`×3、`社区`×2、`加入`×2）。
+- `installer/src-tauri/payload/payload.zip` 147,392B（内含同一份 dll，211,968B）。
+- `installer/dist/SENTINEL-MIN-Setup.exe` **3,157,504B / sha8 `A9F37328` / 20:59:45**；`SENTINEL-MIN-Setup.zip` 1,499,976B / `F5F3BD6C`。版本仍 0.1.17（本机覆盖式更新，未发新版号）。
+- `cargo build --release --offline` 唯一警告是既有的 `server_mod_dir` 未使用；`dotnet build` 0 警告 0 错误。
+
+### 待办
+- 用户装一次验证：完成页「加入 KOOK」应打开浏览器到频道；局内 F7 → 页脚 `社区 KOOK` 与 设置页「加入 KOOK 频道」都同址。
+- 若确认无问题，下一次发版把版本号抬到 0.1.18 再出一份（避免同一版本号两种内容并存）。

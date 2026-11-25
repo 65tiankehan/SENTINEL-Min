@@ -306,6 +306,28 @@ fn open_path(path: String) {
     }
 }
 
+/// 打开官方 KOOK 频道（安装器里的「加入社区」入口）。
+/// 只放行白名单前缀，安装器不能被当成通用浏览器；同时拒绝空格与引号，免得拼进 cmd 时被拆参数。
+#[tauri::command]
+fn open_url(url: String) {
+    const ALLOWED: [&str; 2] = ["https://kook.vip/", "https://sentinelspt.top/"];
+    if !ALLOWED.iter().any(|p| url.starts_with(p)) || url.contains(' ') || url.contains('"') {
+        return;
+    }
+
+    #[cfg(windows)]
+    {
+        // start 的第一个空参数是窗口标题占位，缺了会把 URL 当标题、什么都不打开
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+    }
+}
+
 #[tauri::command]
 fn close_window(window: tauri::Window) {
     let _ = window.close();
@@ -367,6 +389,7 @@ fn main() {
             install,
             uninstall,
             open_path,
+            open_url,
             close_window,
             product_info
         ])
