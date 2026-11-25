@@ -1,0 +1,86 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!--
+    SENTINEL MIN 应用图标（2026-11-25 定稿 v4）
+    设计语言与 D:\TengriQaghan 同源（iOS 26 / Liquid Glass）：
+      · squircle 连续曲率路径，控制点 235/1024 = 22.95%
+      · 多层渐变叠在同一路径上（底→对角高光→角落环境色→顶部柔光→底部暗角）
+      · 字形为手绘几何路径（不是字体字形），圆角连接，白→暖白渐变 + 上半部镜面高光
+      · 投影 dy18 / sd18 / #3a1400 42%
+    注意：所有渐变层直接 fill squircle path，不要用 clipPath 包 <rect>，
+          否则 resvg/sharp 在 ≤32px 下会在四角渲染出白色伪影（同 Tengri 的教训）。
+  -->
+  <defs>
+    <path id="sq" d="
+      M 235 0
+      L 789 0
+      C 919 0 1024 105 1024 235
+      L 1024 789
+      C 1024 919 919 1024 789 1024
+      L 235 1024
+      C 105 1024 0 919 0 789
+      L 0 235
+      C 0 105 105 0 235 0 Z
+    "/>
+
+    <!-- 主底色：亮琥珀 → 橙 → 深琥珀 -->
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff9a0a"/>
+      <stop offset="46%" stop-color="#ff7a00"/>
+      <stop offset="100%" stop-color="#d95600"/>
+    </linearGradient>
+
+    <!-- 左上对角高光（同色系提亮，不掺中性白，避免把琥珀洗成土黄） -->
+    <linearGradient id="diag" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffc266" stop-opacity="0.32"/>
+      <stop offset="62%" stop-color="#ffc266" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- 右下暖调环境光：半径写绝对单位，百分比会按视口对角线换算，够不到角落就等于全区压暗 -->
+    <radialGradient id="amb" cx="830" cy="900" r="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff4a00" stop-opacity="0.18"/>
+      <stop offset="58%" stop-color="#ff4a00" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 顶部柔光 -->
+    <radialGradient id="topglow" cx="512" cy="130" r="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 底部内阴影：用线性渐变（径向在半径外会取最后一个 stop，等于把上半区整片压暗，踩过一次） -->
+    <linearGradient id="vign" x1="0" y1="690" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7a2200" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#7a2200" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <!-- 字形：纯白 → 暖白（与底面同色系，不用冷白） -->
+    <linearGradient id="glyph" x1="0" y1="350" x2="0" y2="674" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fff6ea"/>
+    </linearGradient>
+
+    <!-- 字形上半部镜面 -->
+    <linearGradient id="shine" x1="0" y1="350" x2="0" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="ds" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#8a2d00" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <!-- 背景层：逐层填充同一 squircle 路径 -->
+  <use href="#sq" fill="url(#base)"/>
+  <use href="#sq" fill="url(#diag)"/>
+  <use href="#sq" fill="url(#amb)"/>
+  <use href="#sq" fill="url(#topglow)"/>
+  <use href="#sq" fill="url(#vign)"/>
+
+  <!-- 字形：几何 M（两竖 + 中段 V）。用笔描画，圆头圆角，单色白 → 暖白；
+       不再叠第二层镜面渐变——参考图的字形是平涂，叠镜面会让小尺寸下糊成一团 -->
+  <g filter="url(#ds)">
+    <path d="M 352 700 V 324 L 512 622 L 672 324 V 700"
+          stroke="url(#glyph)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>

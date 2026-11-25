@@ -496,3 +496,28 @@ test result: ok. 2 passed; 0 failed
 | `installer\dist\SENTINEL-MIN-Setup.zip` | 1,432,685 B | **`4CEB9659`** |
 
 **验收口径**：打开新安装器、目录选 `E:\EFT` → 第二页该项应为绿色「已就绪」，不再出现「未检测到 BigBrain」。面板与 dll 未改动，无需重装 mod。
+
+---
+
+## 0.1.17 续 · 图标重制（2026-11-25，未发版，等下一次打包）
+
+**背景**：用户否掉第一版（盾牌+M+青线，Pillow 画的），要求与 `D:\TengriQaghan` 同族、按 iOS 26 / Liquid Glass 语言。
+
+**做法**：图标源改为 SVG（`docs/design/brand/sentinel-min-icon.svg`），要素全部对齐参考工程 `build\icon.svg`：
+squircle 连续曲率（贝塞尔控制点 235/1024 = 22.95%）、多层渐变叠在同一 path（不套 clipPath，否则 ≤32px 四角出白伪影）、
+手绘几何字形（非字体字形）、单一光源、投影。渲染走 `installer/scripts/build-icons.mjs`（复用
+`D:\TengriQaghan\tengriqaghan\node_modules` 的 sharp + png-to-ico，**Min 不新增依赖**），
+≤24px 出「提亮补偿版」（投影减轻、笔画 96→108、字形外扩），与参考工程同一套小尺寸策略。
+
+**踩到并修掉的三个渐变 bug**（都是"看起来像调色失败，其实是坐标单位错"）：
+1. `base` 线性渐变在 `gradientUnits="userSpaceOnUse"` 下写成 `y2="1"` —— 用户单位是像素，等于渐变只跨 1 个像素，整片被最后一个 stop `#d95600` 填成死褐色。
+2. `vign` 用径向渐变 `r="72%"`：百分比按视口对角线换算，半径够不到角落，而**径向在半径外取最后一个 stop**，结果 0.28 的暗色把上半区整片压暗（越靠上越脏）。改成线性渐变（y 690→1024）。
+3. `diag`/`topglow` 用偏白的色叠在琥珀上会去饱和（参考工程用同色系浅蓝所以不脏）；改成同色系 `#ffc266` 0.32 + 白 0.14，并去掉字形第二层镜面（平涂＋柔影，小尺寸才不糊）。
+
+**产物**（均已覆盖）：
+- `installer/src-tauri/icons/`：`icon.png`(512, 67.0KB)、`icon-512.png`、`128x128@2x.png`(256)、`128x128.png`、`icon-64.png`、`32x32.png`、`icon.ico`(**16/24/32/48/64/128/256 七帧**，363.8KB)
+- `docs/design/brand/sentinel-min-icon-{1024,512,256}.png`（1024 140.3KB）
+- 源与脚本：`docs/design/brand/sentinel-min-icon.svg`、`installer/scripts/build-icons.mjs`；旧 Pillow 脚本 `_diag/make_min_icon_v3.py` 仅留作对照，不再是源。
+
+**待办**：重出 `SENTINEL-MIN-Setup.exe`（exe 图标是 cargo 编译时嵌入的，必须重新构建才换得掉）；
+安装器收尾页与 F7 面板加「加入 KOOK 频道 https://kook.vip/nvTaEr」入口。
