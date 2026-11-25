@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SENTINEL MIN 视频封面（融合版）</title>
+<style>
+  /* ============================================================
+     SENTINEL MIN 视频封面 · 融合版
+     骨架取自本仓库 video-cover.html（暗底 + 品牌 mark + 面板仿真），
+     文案节奏与卖点排布对齐 Phoenix 的 cover-a：
+       · 两行大标题，第二行换色（第一行白、第二行琥珀）
+       · 一行副标题（用中圆点串功能词）
+       · 三个圆点胶囊（卖点）
+       · 一行语言列表
+       · 左下版本号 + 平台 + 「离线运行 · 不联网」
+       · 右侧产品窗口：带标题栏、微旋转、重投影（cover-a 是浅色真实截图，
+         我们这里是深色面板，所以给窗口加一层浅色外框光，避免糊在背景里）
+     出图：node shoot-cover-fuse.mjs
+     ============================================================ */
+  :root{
+    --amber:#ff9a0a; --amber-2:#ff7a00; --amber-deep:#d95600;
+    --cyan:#64d2ff; --blue:#0a84ff;
+    --ink:#0a0b0e; --text:#f2f4f8; --muted:#8d939e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden}
+  body{font-family:"Segoe UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--text);background:var(--ink);position:relative}
+
+  .bg{position:absolute;inset:0;background:
+      radial-gradient(1000px 660px at 8% -8%,rgba(255,154,10,.18),transparent 62%),
+      radial-gradient(820px 560px at 98% 106%,rgba(10,132,255,.15),transparent 60%),
+      linear-gradient(160deg,#0c0d11 0%,#08090c 55%,#0a0b0f 100%);}
+  .grid{position:absolute;inset:0;opacity:.45;
+      background-image:linear-gradient(to right,rgba(255,255,255,.032) 1px,transparent 1px),
+                       linear-gradient(to bottom,rgba(255,255,255,.032) 1px,transparent 1px);
+      background-size:64px 64px;
+      -webkit-mask-image:radial-gradient(120% 90% at 30% 30%,#000 40%,transparent 78%);
+      mask-image:radial-gradient(120% 90% at 30% 30%,#000 40%,transparent 78%);}
+  .vignette{position:absolute;inset:0;background:radial-gradient(120% 120% at 50% 45%,transparent 55%,rgba(0,0,0,.5) 100%)}
+
+  .stage{position:absolute;inset:0;display:grid;grid-template-columns:980px 1fr;align-items:center;padding-left:92px}
+
+  /* ---------- 左 ---------- */
+  .brand{display:flex;align-items:center;gap:22px}
+  .mark{width:92px;height:92px;border-radius:24px;overflow:hidden;flex:0 0 auto;
+        box-shadow:0 22px 46px -16px rgba(255,122,0,.75)}
+  .mark svg{display:block;width:100%;height:100%}
+  .b-name{font-size:40px;font-weight:700;letter-spacing:.06em}
+  .b-sub{font-size:23px;color:var(--muted);margin-top:6px;letter-spacing:.04em}
+
+  h1{margin-top:52px;font-size:132px;line-height:1.04;font-weight:800;letter-spacing:.01em}
+  h1 span{display:block}
+  h1 .b{color:var(--amber);text-shadow:0 18px 60px rgba(255,122,0,.35)}
+
+  .sub{margin-top:34px;font-size:31px;color:#c9d0da;letter-spacing:.01em}
+  .sub em{font-style:normal;color:#8f96a1;margin:0 10px}
+
+  .pills{margin-top:38px;display:flex;gap:14px}
+  .pill{display:flex;align-items:center;gap:12px;font-size:25px;padding:13px 22px;border-radius:999px;
+        background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:#e6eaf1}
+  .pill i{width:13px;height:13px;border-radius:50%;display:block}
+  .pill.g i{background:#3ecf8e;box-shadow:0 0 14px rgba(62,207,142,.8)}
+  .pill.y i{background:#ffc94a;box-shadow:0 0 14px rgba(255,201,74,.8)}
+  .pill.b i{background:#64d2ff;box-shadow:0 0 14px rgba(100,210,255,.8)}
+
+  .langs{margin-top:36px;font-size:22px;color:#8b929d;letter-spacing:.02em}
+  .langs b{color:#c3cad4;font-weight:600}
+
+  .foot{margin-top:56px;display:flex;align-items:center;gap:18px;font-size:22px;color:#8b929d}
+  .foot .ver{font-size:22px;padding:10px 16px;border-radius:10px;background:rgba(255,255,255,.07);
+             border:1px solid rgba(255,255,255,.13);color:#dfe4ec;letter-spacing:.02em}
+  .foot .sep{width:1px;height:22px;background:rgba(255,255,255,.16)}
+
+  /* ---------- 右：产品窗口 ---------- */
+  .right{display:flex;justify-content:center;align-items:center}
+  .win{width:790px;border-radius:16px;overflow:hidden;transform:rotate(-1.1deg);
+       background:#12141a;
+       border:1px solid rgba(255,255,255,.14);
+       box-shadow:0 70px 140px -40px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.05) inset,
+                  0 40px 120px -50px rgba(255,154,10,.55)}
+  /* 面板是局内浮层，不是桌面窗口：不放假标题栏，改用悬浮的 F7 键帽 */
+  .winwrap{position:relative}
+  .keycap{position:absolute;left:-58px;top:-56px;padding:12px 20px;border-radius:14px;
+          font-size:26px;font-weight:700;letter-spacing:.06em;color:#1a1206;
+          background:linear-gradient(180deg,#ffcb73,#ff9a0a);
+          border:1px solid rgba(255,255,255,.45);
+          box-shadow:0 18px 40px -14px rgba(255,122,0,.9),0 2px 0 rgba(255,255,255,.5) inset;transform:rotate(4deg);z-index:3}
+  .keycap em{font-style:normal;font-size:14px;font-weight:600;color:rgba(26,18,6,.72);display:block;letter-spacing:.1em;margin-top:2px}
+
+  .panel{padding:20px 20px 16px}
+  .p-head{display:flex;align-items:center;gap:13px;padding:2px 2px 15px}
+  .p-mark{width:44px;height:44px;border-radius:11px;overflow:hidden;flex:0 0 auto}
+  .p-mark svg{display:block;width:100%;height:100%}
+  .p-name{font-size:22px;font-weight:700;letter-spacing:.05em}
+  .p-sub{font-size:13px;color:var(--muted);margin-top:3px}
+  .p-ver{margin-left:auto;font-size:13px;color:var(--muted)}
+  .p-tabs{display:flex;gap:6px;padding-bottom:11px}
+  .p-tabs div{flex:1;text-align:center;font-size:15px;padding:9px 0;border-radius:9px;color:#aab0ba;background:rgba(255,255,255,.05)}
+  .p-tabs div.on{color:#fff;background:rgba(255,255,255,.13);box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
+  .p-grant{display:flex;gap:8px;margin-bottom:11px}
+  .p-grant .go{flex:1;text-align:center;padding:15px 0;border-radius:11px;font-size:19px;font-weight:600;color:#fff;
+      background:linear-gradient(180deg,#2f9bff,#0a6fe0);box-shadow:0 12px 28px -14px rgba(10,132,255,.9)}
+  .p-grant .all{width:82px;text-align:center;padding:15px 0;border-radius:11px;font-size:17px;color:#cfd5df;background:rgba(255,255,255,.08)}
+  .p-subtabs{display:flex;gap:4px;margin-bottom:9px}
+  .p-subtabs div{flex:1;text-align:center;font-size:13px;padding:8px 0;border-radius:8px;color:#9aa0aa}
+  .p-subtabs div.on{color:#ffd9a8;background:rgba(255,154,10,.16);border:1px solid rgba(255,154,10,.34)}
+  .p-meta{display:flex;justify-content:space-between;font-size:13px;color:#7f8590;padding:2px 3px 9px}
+  .rows{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:11px;background:#2a2e35;border-radius:10px;padding:10px 11px}
+  .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#0c0d10;flex:0 0 auto}
+  .rn{font-size:17px;font-weight:600}
+  .rh{font-size:12px;color:#8f959f;margin-top:2px}
+  .pills-x{margin-left:auto;display:flex;gap:5px}
+  .pills-x span{font-size:12px;color:#c3c9d3;background:rgba(255,255,255,.07);border-radius:6px;padding:5px 7px}
+  .pills-x span.on{color:#fff;background:rgba(10,132,255,.55)}
+  .p-foot{display:flex;justify-content:space-between;font-size:12px;color:#787e88;padding:13px 3px 2px}
+  .p-foot b{color:#a9afba}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="grid"></div><div class="vignette"></div>
+
+  <div class="stage">
+    <div class="left">
+      <div class="brand">
+        <div class="mark">
+          <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ff9a0a"/><stop offset="46%" stop-color="#ff7a00"/><stop offset="100%" stop-color="#d95600"/>
+              </linearGradient>
+              <linearGradient id="g2" x1="120" y1="0" x2="820" y2="980" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ffc266" stop-opacity="0.32"/><stop offset="58%" stop-color="#ffc266" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                <stop offset="52%" stop-color="#331200" stop-opacity="0"/><stop offset="100%" stop-color="#331200" stop-opacity="0.28"/>
+              </linearGradient>
+              <linearGradient id="g4" x1="512" y1="300" x2="512" y2="720" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff6ea"/>
+              </linearGradient>
+            </defs>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g1)"/>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g2)"/>
+            <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#g3)"/>
+            <path d="M352 700 V324 L512 622 L672 324 V700" fill="none" stroke="url(#g4)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="b-name">SENTINEL MIN</div>
+          <div class="b-sub">SPT 局内面板</div>
+        </div>
+      </div>
+
+      <h1>
+        <span>F7 一按</span>
+        <span class="b">全都在里面</span>
+      </h1>
+
+      <div class="sub">塔科夫 SPT<em>·</em>保镖 医疗 维修 设置<em>·</em>五个物资页签</div>
+
+      <div class="pills">
+        <div class="pill g"><i></i>装上就能用</div>
+        <div class="pill y"><i></i>四种界面语言</div>
+        <div class="pill b"><i></i>永久免费</div>
+      </div>
+
+      <div class="langs">简体中文 · English · <b>日本語</b> · Русский</div>
+
+      <div class="foot">
+        <span class="ver">v0.1.18</span>
+        <span class="sep"></span>
+        <span>Windows x64 · 离线运行 · 不联网</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="winwrap">
+        <div class="keycap">F7<em>局内呼出</em></div>
+        <div class="win">
+        <div class="panel">
+          <div class="p-head">
+            <div class="p-mark">
+              <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pg1" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ff9a0a"/><stop offset="46%" stop-color="#ff7a00"/><stop offset="100%" stop-color="#d95600"/>
+                  </linearGradient>
+                  <linearGradient id="pg2" x1="512" y1="300" x2="512" y2="720" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff6ea"/>
+                  </linearGradient>
+                </defs>
+                <path d="M235 0 L789 0 C919 0 1024 105 1024 235 L1024 789 C1024 919 919 1024 789 1024 L235 1024 C105 1024 0 919 0 789 L0 235 C0 105 105 0 235 0 Z" fill="url(#pg1)"/>
+                <path d="M352 700 V324 L512 622 L672 324 V700" fill="none" stroke="url(#pg2)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <div class="p-name">SENTINEL MIN</div>
+              <div class="p-sub">SPT 4.1.6 · 本地 PvE · v0.1.18</div>
+            </div>
+            <div class="p-ver">F7 收起</div>
+          </div>
+
+          <div class="p-tabs">
+            <div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div>
+          </div>
+
+          <div class="p-grant"><div class="go">发放到背包</div><div class="all">全选</div></div>
+
+          <div class="p-subtabs">
+            <div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div>
+          </div>
+
+          <div class="p-meta"><span>常用弹药</span><span>1 组 = 120 发</span></div>
+
+          <div class="rows">
+            <div class="row"><div class="ic" style="background:#ff9a0a">545</div>
+              <div><div class="rn">5.45×39 BS</div><div class="rh">穿透 51，AK 系万金油</div></div>
+              <div class="pills-x"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+            <div class="row"><div class="ic" style="background:#6b7bff">556</div>
+              <div><div class="rn">5.56×45 M855A1</div><div class="rh">穿透 47，M4 系首选</div></div>
+              <div class="pills-x"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+            <div class="row"><div class="ic" style="background:#3ecf8e">762</div>
+              <div><div class="rn">7.62×39 BP</div><div class="rh">穿透 47，性价比之王</div></div>
+              <div class="pills-x"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+            <div class="row"><div class="ic" style="background:#64d2ff">919</div>
+              <div><div class="rn">9×19 AP 6.3</div><div class="rh">穿透 30，手枪打硬甲</div></div>
+              <div class="pills-x"><span>×3</span><span>×2</span><span class="on">×1</span><span>×0</span></div></div>
+          </div>
+
+          <div class="p-foot"><span>SPT <b>4.1.6</b></span><span><b>社区 KOOK</b></span><span>F7 收起</span></div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
