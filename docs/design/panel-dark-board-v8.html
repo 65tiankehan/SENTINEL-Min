@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SENTINEL MIN · 暗色面板设计稿 v8.1（玩家页五子页签）</title>
+<style>
+  :root{
+    --red:#ff453a; --orange:#ff9f0a; --green:#30d158; --blue:#0a84ff;
+    --indigo:#5e5ce6; --cyan:#64d2ff; --brown:#ac8e68; --yellow:#ffd60a;
+    --label-primary:#ffffff;
+    --label-secondary:rgba(235,235,245,.6);
+    --label-tertiary:rgba(235,235,245,.3);
+    --fill-primary:rgba(120,120,128,.36);
+    --fill-secondary:rgba(120,120,128,.32);
+    --fill-tertiary:rgba(118,118,128,.24);
+    --separator:rgba(84,84,88,.65);
+    --font:'SF Pro Display','SF Pro',-apple-system,'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;
+    --font-cjk:'Microsoft YaHei UI','Microsoft YaHei','Yu Gothic UI',var(--font);
+    --r-card:22px; --r-pill:999px;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{margin:0;padding:40px 36px 56px;background:#0a0a0b;color:var(--label-primary);font-family:var(--font)}
+  h1{font-size:20px;font-weight:600;letter-spacing:.2px;margin:0 0 4px}
+  .sub{font-size:13px;color:var(--label-secondary);margin:0 0 8px}
+  .note{font-size:12px;color:var(--label-tertiary);margin:0 0 26px;line-height:1.75;max-width:2400px}
+  .note b{color:var(--label-secondary);font-weight:600}
+  .note code{background:rgba(120,120,128,.22);padding:1px 5px;border-radius:5px;font-size:11.5px}
+  .board{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+  .panel{width:392px;border-radius:30px;overflow:hidden;background:rgba(28,28,30,.86);
+    border:.5px solid rgba(255,255,255,.10);box-shadow:0 26px 60px rgba(0,0,0,.6), inset 0 .5px 0 rgba(255,255,255,.07);
+    font-family:var(--font-cjk)}
+  .caption{margin:0 0 10px;font-size:12px;color:var(--label-tertiary);letter-spacing:.4px}
+  .hdr{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 20px 14px}
+  .hdr .brand{display:flex;align-items:center;gap:9px}
+  .mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(160deg,#ffb340,#e06300);
+        display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;
+        box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 .5px 0 rgba(255,255,255,.35)}
+  .name{font-size:16px;font-weight:600;letter-spacing:1.8px}
+  .hdr .meta{display:flex;align-items:center;gap:8px;font-size:10.5px;line-height:1;color:var(--label-tertiary);letter-spacing:.5px}
+  .dot{width:2.5px;height:2.5px;border-radius:50%;background:var(--label-tertiary)}
+  .ver{color:var(--label-secondary);font-size:10px;letter-spacing:.4px}
+  .rule{height:.5px;margin:0 20px;background:linear-gradient(90deg,transparent,var(--separator),transparent)}
+  .seg{display:flex;gap:2px;margin:0 16px 16px;padding:3px;border-radius:11px;background:var(--fill-tertiary)}
+  .seg div{flex:1;text-align:center;font-size:11px;padding:7px 0;border-radius:9px;color:var(--label-secondary);font-weight:500;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg .on{background:var(--fill-primary);color:var(--label-primary);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+  /* 子页签：五格均分铺满（不再留右侧空白），字号/内距比主页签小一号，层级仍分得开 */
+  .subseg{display:flex;gap:2px;margin:0 14px 12px;padding:2px;border-radius:9px;background:rgba(118,118,128,.18)}
+  .subseg div{flex:1;text-align:center;font-size:11px;padding:6px 0;border-radius:7px;color:var(--label-secondary);font-weight:500;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .subseg .on{background:rgba(120,120,128,.42);color:var(--label-primary);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .gh{display:flex;align-items:baseline;gap:8px;padding:2px 22px 7px}
+  .gh b{font-size:12px;font-weight:600;color:var(--label-secondary);letter-spacing:.3px}
+  .gh .meta{margin-left:auto;font-size:11px;color:var(--label-tertiary)}
+  .card{margin:0 14px 16px;border-radius:var(--r-card);background:rgba(44,44,46,.62);
+        border:.5px solid rgba(255,255,255,.06);overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:.5px solid var(--separator)}
+  .row:last-child{border-bottom:none}
+  .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}
+  .t{flex:1;min-width:0}
+  .t b{display:block;font-size:13.5px;font-weight:500;letter-spacing:.1px}
+  .t span{display:block;font-size:11px;color:var(--label-secondary);margin-top:2px;line-height:1.35}
+  .mini{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--fill-tertiary);flex:0 0 auto}
+  .mini div{font-size:11px;padding:5px 8px;border-radius:7px;color:var(--label-secondary)}
+  .mini .on{background:var(--fill-primary);color:var(--label-primary)}
+  .actions{display:flex;gap:8px;margin:0 14px 12px}
+  .btn{flex:1;border-radius:14px;padding:12px 10px 14px;text-align:center;font-size:14px;font-weight:600;letter-spacing:.2px}
+  .btn.primary{background:linear-gradient(180deg,#0a84ff,#0a6fd8);color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.28)}
+  .btn.ghost{background:var(--fill-tertiary);color:var(--label-primary)}
+  .btn small{display:block;font-size:10px;font-weight:400;opacity:.72;margin-top:6px}
+  .btn.tiny{flex:0 0 auto;padding:9px 14px;font-size:12.5px;font-weight:500;white-space:nowrap}
+  .foot{display:flex;padding:12px 20px 16px;font-size:10.5px;color:var(--label-tertiary);letter-spacing:.3px}
+  .foot .c{flex:1;text-align:center;color:var(--label-secondary)}
+  .foot .r{margin-left:auto}
+</style>
+</head>
+<body>
+<h1>SENTINEL MIN · 暗色面板设计稿 v8.1（玩家页五个子页签）</h1>
+<p class="sub">子页签从 3 个加到 <b style="color:#fff">5 个</b>：医疗 / 食品 / 弹药 / 手雷 / 贵重 —— 五格均分铺满，右侧不再空</p>
+<p class="note">
+  v8.1 相对 v8 的改动：① 子页签由 3 个增至 <b>5 个</b>，并改成 <b>五格均分</b>（<code>flex:1</code>）铺满整行，右边不留空；
+  ② 新增 <b>弹药</b>（4 种，按「组」发放，1 组 = 120 发）与 <b>手雷</b>（4 种，按颗）；
+  ③ 每类都是 4 行的固定高度（医疗 6 行照旧），切页签时面板高度只在医疗↔其它之间变化一次，不会来回弹；
+  ④ 顺序按进图优先级：医疗 → 食品 → 弹药 → 手雷 → 贵重；⑤ 所有 id 都在真 <code>items.json</code> 里核对过，能真发放。
+</p>
+
+<div class="board">
+
+  <!-- ① 医疗 -->
+  <div>
+    <p class="caption">① 玩家 · 医疗（默认，6 行）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div></div>
+      <div class="actions">
+        <div class="btn primary">发放到背包<small>只放勾选的，不覆盖已有物品</small></div>
+        <div class="btn ghost tiny">全选</div>
+      </div>
+      <div class="subseg"><div class="on">医疗</div><div>食品</div><div>弹药</div><div>手雷</div><div>贵重</div></div>
+      <div class="gh"><b>医疗物品</b><span class="meta">勾选数量后点上方「发放」</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">急</div>
+          <div class="t"><b>IFAK 急救包</b><span>轻量回血，止血</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">手</div>
+          <div class="t"><b>Grizzly 手术包</b><span>自己做队友手术，处理黑肢</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">注</div>
+          <div class="t"><b>Propital 注射器</b><span>持续回血 + 抗辐射</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(48,209,88,.16);color:var(--green)">肾</div>
+          <div class="t"><b>肾上腺素</b><span>恢复体力，止痛，抗疲劳</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,69,58,.16);color:var(--red)">板</div>
+          <div class="t"><b>夹板（骨折）</b><span>治骨折，不用手术包</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">负</div>
+          <div class="t"><b>MULE 注射器（负重）</b><span>临时提升负重上限</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">社区 KOOK</span><span class="r">F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ② 食品 -->
+  <div>
+    <p class="caption">② 玩家 · 食品（水 + 食物，4 项）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div></div>
+      <div class="actions">
+        <div class="btn primary">发放到背包<small>只放勾选的，不覆盖已有物品</small></div>
+        <div class="btn ghost tiny">全选</div>
+      </div>
+      <div class="subseg"><div>医疗</div><div class="on">食品</div><div>弹药</div><div>手雷</div><div>贵重</div></div>
+      <div class="gh"><b>食品与饮水</b><span class="meta">勾选数量后点上方「发放」</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(94,92,230,.18);color:var(--indigo)">水</div>
+          <div class="t"><b>瓶装水（0.6L）</b><span>补水 100，最便宜的续命水</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(100,210,255,.16);color:var(--cyan)">净</div>
+          <div class="t"><b>Aquamari 净水瓶</b><span>补水 100，可重复灌装</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">粮</div>
+          <div class="t"><b>军用干粮</b><span>能量 100，耐久高、好携带</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(172,142,104,.22);color:var(--brown)">罐</div>
+          <div class="t"><b>炖牛肉罐头</b><span>能量 100，占格大但量大</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">社区 KOOK</span><span class="r">F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ③ 弹药 -->
+  <div>
+    <p class="caption">③ 玩家 · 弹药（新增，按「组」发放）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div></div>
+      <div class="actions">
+        <div class="btn primary">发放到背包<small>只放勾选的，不覆盖已有物品</small></div>
+        <div class="btn ghost tiny">全选</div>
+      </div>
+      <div class="subseg"><div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div></div>
+      <div class="gh"><b>常用弹药</b><span class="meta">1 组 = 120 发</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">545</div>
+          <div class="t"><b>5.45×39 BS</b><span>穿透 51，AK 系的万金油</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">556</div>
+          <div class="t"><b>5.56×45 M855A1</b><span>穿透 47，M4 系首选</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">762</div>
+          <div class="t"><b>7.62×39 BP</b><span>穿透 47，AKM 性价比之王</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">919</div>
+          <div class="t"><b>9×19 AP 6.3</b><span>穿透 30，手枪也能打硬甲</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">社区 KOOK</span><span class="r">F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ④ 手雷 -->
+  <div>
+    <p class="caption">④ 玩家 · 手雷（新增，按颗）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div></div>
+      <div class="actions">
+        <div class="btn primary">发放到背包<small>只放勾选的，不覆盖已有物品</small></div>
+        <div class="btn ghost tiny">全选</div>
+      </div>
+      <div class="subseg"><div>医疗</div><div>食品</div><div>弹药</div><div class="on">手雷</div><div>贵重</div></div>
+      <div class="gh"><b>投掷物</b><span class="meta">勾选数量后点上方「发放」</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(255,69,58,.16);color:var(--red)">F1</div>
+          <div class="t"><b>F-1 手雷</b><span>破片多，杀伤半径大</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,69,58,.16);color:var(--red)">M67</div>
+          <div class="t"><b>M67 手雷</b><span>引信短，室内更好用</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">VOG</div>
+          <div class="t"><b>VOG-25</b><span>下挂榴弹，40mm 系</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(120,120,128,.3);color:#d0d0d8">烟</div>
+          <div class="t"><b>RDG-2B 烟雾弹</b><span>遮蔽视野，撤离时救命</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">社区 KOOK</span><span class="r">F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ⑤ 贵重 -->
+  <div>
+    <p class="caption">⑤ 玩家 · 贵重（原有 4 项）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · 本地 PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>保镖</div><div class="on">玩家</div><div>维修</div><div>设置</div></div>
+      <div class="actions">
+        <div class="btn primary">发放到背包<small>只放勾选的，不覆盖已有物品</small></div>
+        <div class="btn ghost tiny">全选</div>
+      </div>
+      <div class="subseg"><div>医疗</div><div>食品</div><div>弹药</div><div>手雷</div><div class="on">贵重</div></div>
+      <div class="gh"><b>贵重物品</b><span class="meta">硬通货，换钱 / 升级藏身处</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">币</div>
+          <div class="t"><b>实体比特币</b><span>0.2BTC，跳蚤硬通货</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(94,92,230,.18);color:var(--indigo)">卡</div>
+          <div class="t"><b>显卡</b><span>藏身处矿机 / 高价卖出</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,159,10,.16);color:var(--orange)">表</div>
+          <div class="t"><b>劳力士（金表）</b><span>Roler 级，换钱走高</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(100,210,255,.16);color:var(--cyan)">仪</div>
+          <div class="t"><b>LEDX 皮肤透视仪</b><span>单格价值最高，换钱首选</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">社区 KOOK</span><span class="r">F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ⑥ 弹药（English，最长文案） -->
+  <div>
+    <p class="caption">⑥ 玩家 · Ammo（English，验最长文案不折行）</p>
+    <div class="panel">
+      <div class="hdr">
+        <div class="brand"><div class="mark">M</div><div class="name">SENTINEL MIN</div></div>
+        <div class="meta"><span>SPT 4.1.6 · Local PvE</span><span class="dot"></span><span class="ver">v0.1.18</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="seg"><div>Bodyguard</div><div class="on">Items</div><div>Repair</div><div>Settings</div></div>
+      <div class="actions">
+        <div class="btn primary">Grant to inventory<small>Only checked; never overwrites</small></div>
+        <div class="btn ghost tiny">All</div>
+      </div>
+      <div class="subseg"><div>Medical</div><div>Food</div><div class="on">Ammo</div><div>Grenades</div><div>Valuables</div></div>
+      <div class="gh"><b>Common ammo</b><span class="meta">1 pack = 120 rounds</span></div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">545</div>
+          <div class="t"><b>5.45x39 BS</b><span>Pen 51, the AK all-rounder</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">556</div>
+          <div class="t"><b>5.56x45 M855A1</b><span>Pen 47, go-to for M4 builds</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">762</div>
+          <div class="t"><b>7.62x39 BP</b><span>Pen 47, best value on AKM</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+        <div class="row"><div class="ic" style="background:rgba(255,214,10,.16);color:var(--yellow)">919</div>
+          <div class="t"><b>9x19 AP 6.3</b><span>Pen 30, pistols punch armor</span></div>
+          <div class="mini"><div class="on">×0</div><div>×1</div><div>×2</div><div>×3</div></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span class="c">KOOK</span><span class="r">F7 to hide</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

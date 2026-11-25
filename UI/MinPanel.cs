@@ -86,7 +86,7 @@ namespace SentinelMin.UI
                 float virtualH = Screen.height / scale;
 
                 // 内容超过屏幕时不再硬撑（会溢出到面板外），改成限高 + 内容区滚动。
-                float desired = ContentHeight(_settings.Tab);
+            float desired = ContentHeight(_settings.Tab, _settings.ItemTab);
                 float maxHeight = virtualH - MinTheme.PanelMargin * 2f;
                 float height = Mathf.Min(desired, maxHeight);
                 var rect = new Rect(
@@ -217,7 +217,7 @@ namespace SentinelMin.UI
         /// <summary>头部高度：与 ContentHeight 共用，避免两处漂移。</summary>
         private const float HeaderHeight = 94f;
 
-        private static float ContentHeight(int tab)
+        private static float ContentHeight(int tab, int itemTab)
         {
             float header = HeaderHeight;
             float tabs = 50f;
@@ -228,9 +228,9 @@ namespace SentinelMin.UI
 
             if (tab == 1)
             {
-                // 玩家页有两组卡片：医疗 6 行 + 贵重 4 行，各带一个组标题
-                groupTitle *= 2f;
-                rows = 6f * MinTheme.RowHeight + 18f + 4f * MinTheme.RowHeight + 18f;
+                // 玩家页：一排子页签 + 一张卡片（医疗 6 行、其余 4 行），一次只显示一个子页签
+                tabs += SubTabHeight + 14f;
+                rows = RowCount(1, itemTab) * MinTheme.RowHeight + 18f;
             }
 
             // 设置页的语言行是「标题 + 四段」，比普通行高 14px；社区卡片也要算进去
@@ -253,6 +253,13 @@ namespace SentinelMin.UI
                 case 3: return 3;
                 default: return 8;
             }
+        }
+
+        /// <summary>玩家页每个子页签的行数：只有医疗 6 行，其余四个各 4 行。</summary>
+        private static int RowCount(int tab, int itemTab)
+        {
+            if (tab != 1) return RowCount(tab);
+            return itemTab == 0 ? 6 : 4;
         }
 
         /// <summary>设置页语言行额外占用的高度（标题 + 四段分段放不进 58px）。</summary>
@@ -451,29 +458,42 @@ namespace SentinelMin.UI
             {
                 var log = new System.Action<string>(m => SentinelMinPlugin.Log.LogInfo(m));
 
+                // 五个子页签各发各的：谁被勾了就发谁，互不影响。
                 bool medOk = Core.MedGrantService.Grant(_settings, log, out string medMessage);
+                bool foodOk = Core.FoodGrantService.Grant(_settings, log, out string foodMessage);
+                bool ammoOk = Core.AmmoGrantService.Grant(_settings, log, out string ammoMessage);
+                bool nadeOk = Core.GrenadeGrantService.Grant(_settings, log, out string nadeMessage);
                 bool valOk = Core.ValuableGrantService.Grant(_settings, log, out string valMessage);
 
                 int medCount = Core.MedGrantService.LastGranted;
+                int foodCount = Core.FoodGrantService.LastGranted;
+                int ammoCount = Core.AmmoGrantService.LastGranted;
+                int nadeCount = Core.GrenadeGrantService.LastGranted;
                 int valCount = Core.ValuableGrantService.LastGranted;
-                bool ok = medOk || valOk;
+
+                bool ok = medOk || foodOk || ammoOk || nadeOk || valOk;
+                int total = medCount + foodCount + ammoCount + nadeCount + valCount;
 
                 int selectedTotal = 0;
                 for (int i = 0; i < _settings.MedCounts.Length; i++) selectedTotal += _settings.MedCounts[i];
+                for (int i = 0; i < _settings.FoodCounts.Length; i++) selectedTotal += _settings.FoodCounts[i];
+                for (int i = 0; i < _settings.AmmoCounts.Length; i++) selectedTotal += _settings.AmmoCounts[i];
+                for (int i = 0; i < _settings.GrenadeCounts.Length; i++) selectedTotal += _settings.GrenadeCounts[i];
                 for (int i = 0; i < _settings.ValuableCounts.Length; i++) selectedTotal += _settings.ValuableCounts[i];
 
-                int total = medCount + valCount;
+                string detail = DetailLine(medCount, foodCount, ammoCount, nadeCount, valCount);
                 string message = ok
-                    ? L("已发放 " + total + " 件（医疗 " + medCount + " · 贵重 " + valCount + "）",
-                        "Granted " + total + " items (med " + medCount + " · valuables " + valCount + ")",
-                        total + " 個支給（医療 " + medCount + "・貴重 " + valCount + "）",
-                        "Выдано " + total + " шт. (мед. " + medCount + " · цен. " + valCount + ")")
+                    ? L("已发放 " + total + " 件（" + detail + "）",
+                        "Granted " + total + " items (" + detail + ")",
+                        total + " 個支給（" + detail + "）",
+                        "Выдано " + total + " шт. (" + detail + ")")
                     : selectedTotal <= 0
                         ? L("先在右边把数量选成 ×1 ~ ×3（现在全是 ×0）",
                             "Pick ×1–×3 on the right first (all are ×0)",
                             "右の数量を ×1〜×3 にしてください（今はすべて ×0）",
                             "Сначала выберите ×1–×3 справа (сейчас всё ×0)")
-                        : L(medMessage ?? valMessage ?? "没有可发放的物品，看日志 min.log",
+                        : L(medMessage ?? foodMessage ?? ammoMessage ?? nadeMessage ?? valMessage
+                                ?? "没有可发放的物品，看日志 min.log",
                             "Nothing was granted — see min.log",
                             "支給できる物がありません（min.log 参照）",
                             "Ничего не выдано — см. min.log");
@@ -484,87 +504,240 @@ namespace SentinelMin.UI
             if (MinDraw.Ghost(new Rect(x + width - 68f, y, 68f, MinTheme.ActionHeight),
                     L("全选", "All", "全選択", "Все")))
             {
-                for (int i = 0; i < _settings.MedCounts.Length; i++) _settings.MedCounts[i] = 3;
-                for (int i = 0; i < _settings.ValuableCounts.Length; i++) _settings.ValuableCounts[i] = 3;
+                // 只勾当前子页签：看不见的清单被一起勾上，玩家会以为漏发或者发多了。
+                int[] current = CurrentCounts();
+                for (int i = 0; i < current.Length; i++) current[i] = 3;
                 MinAudio.Play(MinSound.Tap);
             }
             y += MinTheme.ActionHeight + 16f;
 
-            GroupTitle(panel, ref y, L("医疗物品", "Medical", "医療品", "Медикаменты"),
-                PageMeta(L("勾选数量后点上方「发放」", "Pick amounts, then Grant",
-                    "数量を選んで「支給」", "Выберите кол-во, затем «Выдать»")));
+            // 子页签：五格均分铺满（右侧不留空），比顶部主页签矮 10px、字号小 1px，层级分得开
+            int picked = MinDraw.Segment(new Rect(x, y, width, SubTabHeight), ItemTabs(), _settings.ItemTab, 11);
+            if (picked != _settings.ItemTab)
+            {
+                _settings.ItemTab = picked;
+                _statusText = string.Empty;
+                MinAudio.Play(MinSound.Tab);
+            }
+            y += SubTabHeight + 14f;
 
             string[] counts = CountLabels();
-            y = Card(panel, y, RowCount(1), (row, rowY) =>
-            {
-                switch (row)
-                {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, L("急", "I", "急", "И"),
-                        L("IFAK 急救包", "IFAK first-aid kit", "IFAK 救急キット", "IFAK аптечка"),
-                        L("轻量回血，止血", "Light heal, stops bleeding", "軽い回復と止血", "Лечение и стоп-кровь"),
-                        counts, ref _settings.MedCounts[0]); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, L("手", "S", "手", "Х"),
-                        L("Grizzly 手术包", "Grizzly surgery kit", "Grizzly 手術キット", "Grizzly хирург. набор"),
-                        L("自己或队友手术，处理黑肢", "Surgery, blacked limbs",
-                            "手術・黒くなった部位", "Операция, чёрные части"),
-                        counts, ref _settings.MedCounts[1]); break;
-                    case 2: Pill(panel, rowY, MinTheme.Green, L("注", "P", "注", "П"),
-                        L("Propital 注射器", "Propital stim", "プロピタル注射器", "Пропитал (стимулятор)"),
-                        L("持续回血 + 抗掉血", "Heal over time, anti-bleed",
-                            "継続回復と出血抑制", "HoT-лечение, стоп-кровь"),
-                        counts, ref _settings.MedCounts[2]); break;
-                    case 3: Pill(panel, rowY, MinTheme.Cyan, L("肾", "Ad", "ア", "Ад"),
-                        L("肾上腺素", "Adrenaline", "アドレナリン", "Адреналин"),
-                        L("恢复体力、止痛、抗疲劳", "Stamina + anti-fatigue",
-                            "体力・鎮痛・疲労耐性", "Выносливость, обезбол"),
-                        counts, ref _settings.MedCounts[3]); break;
-                    case 4: Pill(panel, rowY, MinTheme.Red, L("板", "Sp", "副", "Ш"),
-                        L("夹板（骨折）", "Splint (fracture)", "添え木（骨折）", "Шина (перелом)"),
-                        L("治骨折，不用手术包", "Fix fractures, no kit",
-                            "手術なしで骨折を治す", "Перелом без набора"),
-                        counts, ref _settings.MedCounts[4]); break;
-                    default: Pill(panel, rowY, MinTheme.Brown, L("负", "M", "重", "М"),
-                        L("MULE 注射器（负重）", "MULE stim (weight)", "MULE 注射器（重量）", "MULE (вес)"),
-                        L("临时提升负重上限", "Temporary weight boost",
-                            "重量上限を一時的に", "Временно + к весу"),
-                        counts, ref _settings.MedCounts[5]); break;
-                }
-            });
 
-            GroupTitle(panel, ref y, L("贵重物品", "Valuables", "貴重品", "Ценности"),
-                PageMeta(L("硬通货，换钱 / 升级藏身处", "Hard currency / hideout",
-                    "換金・ハイドアウト強化", "Валюта и улучшения убежища")));
-
-            y = Card(panel, y, 4, (row, rowY) =>
+            switch (_settings.ItemTab)
             {
-                switch (row)
-                {
-                    case 0: Pill(panel, rowY, MinTheme.Orange, L("币", "B", "枚", "Б"),
-                        L("实体比特币", "Physical bitcoin", "物理ビットコイン", "Физический биткоин"),
-                        L("0.2BTC，跳蚤硬通货", "0.2 BTC, flea staple",
-                            "0.2BTC、フリマ定番", "0,2 BTC, ходовая валюта"),
-                        counts, ref _settings.ValuableCounts[0]); break;
-                    case 1: Pill(panel, rowY, MinTheme.Indigo, L("卡", "G", "画", "В"),
-                        L("显卡", "Graphics card", "グラフィックカード", "Видеокарта"),
-                        L("藏身处矿机 / 高价卖出", "Hideout miner / resale",
-                            "採掘・高値売却", "Майнинг / высокая цена"),
-                        counts, ref _settings.ValuableCounts[1]); break;
-                    case 2: Pill(panel, rowY, MinTheme.Brown, L("表", "R", "時", "Ч"),
-                        L("劳力士（金表）", "Roler (gold watch)", "ロレックス（金時計）", "Roler (золотые часы)"),
-                        L("Roler，稳定高价", "Roler, steady price",
-                            "Roler、安定した高値", "Roler, стабильно дорого"),
-                        counts, ref _settings.ValuableCounts[2]); break;
-                    default: Pill(panel, rowY, MinTheme.Cyan, L("仪", "L", "透", "Л"),
-                        L("LEDX 皮肤透照仪", "LEDX skin transilluminator", "LEDX 皮膚透過光照射器", "LEDX просвечиватель кожи"),
-                        L("单格价值最高，换钱首选", "Best value per slot",
-                            "1マス最高値・換金向け", "Лучшая цена за слот"),
-                        counts, ref _settings.ValuableCounts[3]); break;
-                }
-            });
+                case 0:
+                    GroupTitle(panel, ref y, L("医疗物品", "Medical", "医療品", "Медикаменты"), PageMeta(GrantHint()));
+                    y = Card(panel, y, 6, (row, rowY) =>
+                    {
+                        switch (row)
+                        {
+                            case 0: Pill(panel, rowY, MinTheme.Orange, L("急", "I", "急", "И"),
+                                L("IFAK 急救包", "IFAK first-aid kit", "IFAK 救急キット", "IFAK аптечка"),
+                                L("轻量回血，止血", "Light heal, stops bleeding", "軽い回復と止血", "Лечение и стоп-кровь"),
+                                counts, ref _settings.MedCounts[0]); break;
+                            case 1: Pill(panel, rowY, MinTheme.Indigo, L("手", "S", "手", "Х"),
+                                L("Grizzly 手术包", "Grizzly surgery kit", "Grizzly 手術キット", "Grizzly хирург. набор"),
+                                L("自己或队友手术，处理黑肢", "Surgery, blacked limbs",
+                                    "手術・黒くなった部位", "Операция, чёрные части"),
+                                counts, ref _settings.MedCounts[1]); break;
+                            case 2: Pill(panel, rowY, MinTheme.Green, L("注", "P", "注", "П"),
+                                L("Propital 注射器", "Propital stim", "プロピタル注射器", "Пропитал (стимулятор)"),
+                                L("持续回血 + 抗掉血", "Heal over time, anti-bleed",
+                                    "継続回復と出血抑制", "HoT-лечение, стоп-кровь"),
+                                counts, ref _settings.MedCounts[2]); break;
+                            case 3: Pill(panel, rowY, MinTheme.Cyan, L("肾", "Ad", "ア", "Ад"),
+                                L("肾上腺素", "Adrenaline", "アドレナリン", "Адреналин"),
+                                L("恢复体力、止痛、抗疲劳", "Stamina + anti-fatigue",
+                                    "体力・鎮痛・疲労耐性", "Выносливость, обезбол"),
+                                counts, ref _settings.MedCounts[3]); break;
+                            case 4: Pill(panel, rowY, MinTheme.Red, L("板", "Sp", "副", "Ш"),
+                                L("夹板（骨折）", "Splint (fracture)", "添え木（骨折）", "Шина (перелом)"),
+                                L("治骨折，不用手术包", "Fix fractures, no kit",
+                                    "手術なしで骨折を治す", "Перелом без набора"),
+                                counts, ref _settings.MedCounts[4]); break;
+                            default: Pill(panel, rowY, MinTheme.Brown, L("负", "M", "重", "М"),
+                                L("MULE 注射器（负重）", "MULE stim (weight)", "MULE 注射器（重量）", "MULE (вес)"),
+                                L("临时提升负重上限", "Temporary weight boost",
+                                    "重量上限を一時的に", "Временно + к весу"),
+                                counts, ref _settings.MedCounts[5]); break;
+                        }
+                    });
+                    break;
+
+                case 1:
+                    GroupTitle(panel, ref y, L("食品与饮水", "Food & water", "食料と水", "Еда и вода"),
+                        PageMeta(GrantHint()));
+                    y = Card(panel, y, 4, (row, rowY) =>
+                    {
+                        switch (row)
+                        {
+                            case 0: Pill(panel, rowY, MinTheme.Indigo, L("水", "W", "水", "В"),
+                                L("瓶装水（0.6L）", "Bottled water (0.6L)", "ボトルウォーター（0.6L）", "Бутылка воды (0,6 л)"),
+                                L("补水 100，最便宜的续命水", "Hydration 100, cheapest lifeline",
+                                    "水分 100・一番安い命綱", "Гидратация 100, дешевле некуда"),
+                                counts, ref _settings.FoodCounts[0]); break;
+                            case 1: Pill(panel, rowY, MinTheme.Cyan, L("净", "A", "浄", "О"),
+                                L("Aquamari 净水瓶", "Aquamari bottle", "Aquamari 浄水ボトル", "Aquamari (фляга)"),
+                                L("补水 100，可重复灌装", "Hydration 100, refillable",
+                                    "水分 100・詰め替え可", "Гидратация 100, многоразовая"),
+                                counts, ref _settings.FoodCounts[1]); break;
+                            case 2: Pill(panel, rowY, MinTheme.Orange, L("粮", "R", "糧", "П"),
+                                L("军用干粮", "Army ration", "軍用レーション", "Армейский паёк"),
+                                L("能量 100，耐久高、好携带", "Energy 100, light and durable",
+                                    "エネルギー 100・軽くて丈夫", "Энергия 100, лёгкий и прочный"),
+                                counts, ref _settings.FoodCounts[2]); break;
+                            default: Pill(panel, rowY, MinTheme.Brown, L("罐", "T", "缶", "Т"),
+                                L("炖牛肉罐头", "Beef stew can", "ビーフシチュー缶", "Тушёнка"),
+                                L("能量 100，占格大但量大", "Energy 100, bulky but filling",
+                                    "エネルギー 100・場所は取る", "Энергия 100, место ест"),
+                                counts, ref _settings.FoodCounts[3]); break;
+                        }
+                    });
+                    break;
+
+                case 2:
+                    GroupTitle(panel, ref y, L("常用弹药", "Common ammo", "常用弾薬", "Ходовые патроны"),
+                        PageMeta(L("1 组 = 120 发", "1 pack = 120 rounds", "1 組 = 120 発", "1 пачка = 120 патр.")));
+                    y = Card(panel, y, 4, (row, rowY) =>
+                    {
+                        switch (row)
+                        {
+                            case 0: Pill(panel, rowY, MinTheme.Orange, L("545", "545", "545", "545"),
+                                L("5.45×39 BS", "5.45x39 BS", "5.45×39 BS", "5.45×39 БС"),
+                                L("穿透 51，AK 系万金油", "Pen 51, the AK all-rounder",
+                                    "貫通 51・AK の万能弾", "Пробитие 51, универсал для АК"),
+                                counts, ref _settings.AmmoCounts[0]); break;
+                            case 1: Pill(panel, rowY, MinTheme.Indigo, L("556", "556", "556", "556"),
+                                L("5.56×45 M855A1", "5.56x45 M855A1", "5.56×45 M855A1", "5.56×45 M855A1"),
+                                L("穿透 47，M4 系首选", "Pen 47, go-to for M4",
+                                    "貫通 47・M4 系の定番", "Пробитие 47, выбор для M4"),
+                                counts, ref _settings.AmmoCounts[1]); break;
+                            case 2: Pill(panel, rowY, MinTheme.Green, L("762", "762", "762", "762"),
+                                L("7.62×39 BP", "7.62x39 BP", "7.62×39 BP", "7.62×39 БП"),
+                                L("穿透 47，AKM 性价比之王", "Pen 47, best value on AKM",
+                                    "貫通 47・AKM で一番安い", "Пробитие 47, лучший выбор для АКМ"),
+                                counts, ref _settings.AmmoCounts[2]); break;
+                            default: Pill(panel, rowY, MinTheme.Cyan, L("919", "919", "919", "919"),
+                                L("9×19 AP 6.3", "9x19 AP 6.3", "9×19 AP 6.3", "9×19 AP 6.3"),
+                                L("穿透 30，手枪也能打硬甲", "Pen 30, pistols punch armor",
+                                    "貫通 30・拳銃でも硬い鎧に", "Пробитие 30, пистолет против брони"),
+                                counts, ref _settings.AmmoCounts[3]); break;
+                        }
+                    });
+                    break;
+
+                case 3:
+                    GroupTitle(panel, ref y, L("投掷物", "Throwables", "投擲物", "Гранаты"), PageMeta(GrantHint()));
+                    y = Card(panel, y, 4, (row, rowY) =>
+                    {
+                        switch (row)
+                        {
+                            case 0: Pill(panel, rowY, MinTheme.Red, L("F1", "F1", "F1", "Ф1"),
+                                L("F-1 手雷", "F-1 grenade", "F-1 手榴弾", "Граната Ф-1"),
+                                L("破片多，杀伤半径大", "Lots of frag, wide radius",
+                                    "破片多め・範囲広い", "Много осколков, большой радиус"),
+                                counts, ref _settings.GrenadeCounts[0]); break;
+                            case 1: Pill(panel, rowY, MinTheme.Orange, L("M67", "M67", "M67", "M67"),
+                                L("M67 手雷", "M67 grenade", "M67 手榴弾", "Граната M67"),
+                                L("引信短，室内更好用", "Short fuse, good indoors",
+                                    "短い信管・室内向き", "Короткий запал, хорош в помещениях"),
+                                counts, ref _settings.GrenadeCounts[1]); break;
+                            case 2: Pill(panel, rowY, MinTheme.Brown, L("VOG", "VOG", "VOG", "ВОГ"),
+                                L("VOG-25", "VOG-25", "VOG-25", "ВОГ-25"),
+                                L("下挂榴弹，40mm 系", "Underbarrel 40mm round",
+                                    "グレネードランチャー用", "Выстрел 40 мм"),
+                                counts, ref _settings.GrenadeCounts[2]); break;
+                            default: Pill(panel, rowY, MinTheme.Cyan, L("烟", "Sm", "煙", "Дым"),
+                                L("RDG-2B 烟雾弹", "RDG-2B smoke", "RDG-2B 発煙手榴弾", "Дымовая RDG-2B"),
+                                L("遮蔽视野，撤离时救命", "Blocks line of sight",
+                                    "視界を遮る・離脱用", "Закрывает обзор при отходе"),
+                                counts, ref _settings.GrenadeCounts[3]); break;
+                        }
+                    });
+                    break;
+
+                default:
+                    GroupTitle(panel, ref y, L("贵重物品", "Valuables", "貴重品", "Ценности"),
+                        PageMeta(L("硬通货，换钱 / 升级藏身处", "Hard currency / hideout",
+                            "換金・ハイドアウト強化", "Валюта и улучшения убежища")));
+                    y = Card(panel, y, 4, (row, rowY) =>
+                    {
+                        switch (row)
+                        {
+                            case 0: Pill(panel, rowY, MinTheme.Orange, L("币", "B", "枚", "Б"),
+                                L("实体比特币", "Physical bitcoin", "物理ビットコイン", "Физический биткоин"),
+                                L("0.2BTC，跳蚤硬通货", "0.2 BTC, flea staple",
+                                    "0.2BTC、フリマ定番", "0,2 BTC, ходовая валюта"),
+                                counts, ref _settings.ValuableCounts[0]); break;
+                            case 1: Pill(panel, rowY, MinTheme.Indigo, L("卡", "G", "画", "В"),
+                                L("显卡", "Graphics card", "グラフィックカード", "Видеокарта"),
+                                L("藏身处矿机 / 高价卖出", "Hideout miner / resale",
+                                    "採掘・高値売却", "Майнинг / высокая цена"),
+                                counts, ref _settings.ValuableCounts[1]); break;
+                            case 2: Pill(panel, rowY, MinTheme.Brown, L("表", "R", "時", "Ч"),
+                                L("劳力士（金表）", "Roler (gold watch)", "ロレックス（金時計）", "Roler (золотые часы)"),
+                                L("Roler，稳定高价", "Roler, steady price",
+                                    "Roler、安定した高値", "Roler, стабильно дорого"),
+                                counts, ref _settings.ValuableCounts[2]); break;
+                            default: Pill(panel, rowY, MinTheme.Cyan, L("仪", "L", "透", "Л"),
+                                L("LEDX 皮肤透照仪", "LEDX skin transilluminator", "LEDX 皮膚透過光照射器", "LEDX просвечиватель кожи"),
+                                L("单格最高价值，换钱首选", "Best value per slot",
+                                    "1マス最高値・換金向け", "Лучшая цена за слот"),
+                                counts, ref _settings.ValuableCounts[3]); break;
+                        }
+                    });
+                    break;
+            }
 
             return y;
         }
 
+        /// <summary>子页签高度：比主页签（MinTheme.SegHeight）矮 10px。</summary>
+        private const float SubTabHeight = 30f;
+
+        private static string[] ItemTabs()
+        {
+            return new[]
+            {
+                L("医疗", "Medical", "医療品", "Медикаменты"),
+                L("食品", "Food", "食品", "Еда"),
+                L("弹药", "Ammo", "弾薬", "Патроны"),
+                L("手雷", "Grenades", "手榴弾", "Гранаты"),
+                L("贵重", "Valuables", "貴重品", "Ценности"),
+            };
+        }
+
+        private static string GrantHint()
+        {
+            return L("勾选数量后点上方「发放」", "Pick amounts, then Grant",
+                "数量を選んで「支給」", "Выберите кол-во, затем «Выдать»");
+        }
+
+        /// <summary>当前子页签对应的计数组（数组是引用，改它就是改设置）。</summary>
+        private int[] CurrentCounts()
+        {
+            switch (_settings.ItemTab)
+            {
+                case 1: return _settings.FoodCounts;
+                case 2: return _settings.AmmoCounts;
+                case 3: return _settings.GrenadeCounts;
+                case 4: return _settings.ValuableCounts;
+                default: return _settings.MedCounts;
+            }
+        }
+
+        /// <summary>发放结果里只列非零类别，避免提示行太长。</summary>
+        private static string DetailLine(int med, int food, int ammo, int nade, int val)
+        {
+            var parts = new System.Collections.Generic.List<string>(5);
+            if (med > 0) parts.Add(L("医疗 " + med, "med " + med, "医療 " + med, "мед. " + med));
+            if (food > 0) parts.Add(L("食品 " + food, "food " + food, "食品 " + food, "еда " + food));
+            if (ammo > 0) parts.Add(L("弹药 " + ammo + " 叠", "ammo " + ammo + " stacks",
+                "弾薬 " + ammo + " 束", "патр. " + ammo + " ст."));
+            if (nade > 0) parts.Add(L("手雷 " + nade, "nades " + nade, "手榴弾 " + nade, "гран. " + nade));
+            if (val > 0) parts.Add(L("贵重 " + val, "valuables " + val, "貴重品 " + val, "цен. " + val));
+            return parts.Count == 0 ? L("无", "none", "なし", "нет") : string.Join(" · ", parts.ToArray());
+        }
         private float DrawRepair(Rect panel, float y)
         {
             float width = panel.width - 32f;

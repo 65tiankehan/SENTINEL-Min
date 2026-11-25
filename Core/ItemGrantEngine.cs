@@ -15,6 +15,12 @@ namespace SentinelMin.Core
         public string Label;
         public string[] Aliases;
         public string FallbackTpl;
+
+        /// <summary>
+        /// 面板上一个「×1」代表多少实物：药/手雷/贵重是 1，弹药一「组」是 120 发。
+        /// 引擎按 units 拆分堆叠（120 发若堆叠上限 60 就会拆成两叠）。
+        /// </summary>
+        public int UnitsPerStep = 1;
     }
 
     /// <summary>
@@ -95,7 +101,9 @@ namespace SentinelMin.Core
                         continue;
                     }
 
-                    wanted.Add(new KeyValuePair<string, int>(templateId, count));
+                    // 一步 = UnitsPerStep 件实物（弹药一组 120 发），引擎再按堆叠上限拆叠。
+                    int units = count * Mathf.Max(1, rows[i].UnitsPerStep);
+                    wanted.Add(new KeyValuePair<string, int>(templateId, units));
                 }
 
                 if (wanted.Count == 0)

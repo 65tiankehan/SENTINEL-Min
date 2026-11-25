@@ -549,3 +549,41 @@ squircle 连续曲率（贝塞尔控制点 235/1024 = 22.95%）、多层渐变�
 ### 待办
 - 用户装一次验证：完成页「加入 KOOK」应打开浏览器到频道；局内 F7 → 页脚 `社区 KOOK` 与 设置页「加入 KOOK 频道」都同址。
 - 若确认无问题，下一次发版把版本号抬到 0.1.18 再出一份（避免同一版本号两种内容并存）。
+
+---
+
+## 0.1.18（2026-11-25）· 玩家页收成五个子页签：医疗 / 食品 / 弹药 / 手雷 / 贵重
+
+**为什么改**：玩家页原来是「医疗 6 行 + 贵重 4 行」全铺在一个页面里，往下滚才能看到贵重；食品这一类干脆没有入口。改成子页签后，一次只看一类，面板高度不随物品数增长，还能继续加分类。
+
+**目标（用户原话）**：「玩家这个页面底部不是有医疗、贵重物品两个？能不能用一个子 tab 收拢，我们再新增一个食品，新的 4 个（水、食物）」「可以了，就这样，准备 0.1.18」。
+
+### 面板结构
+- 子页签顺序按进图优先级：**医疗 → 食品 → 弹药 → 手雷 → 贵重**。
+- 五格 `flex` 均分铺满内容宽（右侧不留空），高度 30px（比顶部主页签矮 10px）、字号 11px，层级一眼能分。
+- 医疗仍是 6 行（内容不动），其余四类各 4 行；切换时面板高度只在「医疗 ↔ 其它」之间变一次。
+- 「全选」只作用于**当前子页签**：看不见的清单被一起勾上，玩家会以为漏发或发多了。
+- 发放按钮一次照顾五个页签：谁被勾了就发谁，结果行只列非零类别（`医疗 2 · 弹药 1 叠`）。
+
+### 新增两类真实物品（模板 id 均在 `items.json` 里核对过 `_name`）
+- 食品：瓶装水（0.6L）、Aquamari 净水瓶、军用干粮、炖牛肉罐头。
+- 弹药：5.45×39 BS、5.56×45 M855A1、7.62×39 BP、9×19 AP 6.3；**一个「×1」= 120 发**，发放时按 `StackMaxSize` 自动拆叠（通常 60/叠 → 两叠）。
+- 手雷：F-1、M67、VOG-25、RDG-2B 烟雾弹。
+
+### 代码
+- `Core/ItemGrantEngine.cs`：`GrantRow` 增 `UnitsPerStep`（面板一个「×1」代表多少实物，弹药 120），`Grant()` 里 `units = count * UnitsPerStep`。
+- `Core/MinSettings.cs`：新增 `FoodCounts` / `AmmoCounts` / `GrenadeCounts` 三组计数与 `ItemTab`，`Normalize()` 补长度兜底，`Snapshot()` 落盘 ⇒ 重启记得住子页签与每类数量。
+- 新建 `Core/FoodGrantService.cs`、`Core/AmmoGrantService.cs`（`RoundsPerStep = 120`）、`Core/GrenadeGrantService.cs`，结构照 `Core/ValuableGrantService.cs`（`Labels`/`AliasKeys`/`FallbackTpl` + `Rows()` + `Grant()` + `LastGranted`/`ResetRaidState()`）。
+- `UI/MinPanel.cs`：`ContentHeight(tab, itemTab)` + `RowCount(tab, itemTab)`（`itemTab == 0 ? 6 : 4`）；`DrawPlayer` 整段重写（子页签 + 五分支卡片 + `ItemTabs()`/`GrantHint()`/`CurrentCounts()`/`DetailLine()` 辅助方法）。四语文案全在行内 `L(zh, en, ja, ru)`。
+
+### 产物与自检
+- `bin/Release/SENTINEL.Min.dll` **222,720B / sha8 `1386A15A`**（UTF-16 `0.1.18` ×11、`0.1.17` ×0；元数据含 `FoodGrantService`/`AmmoGrantService`/`GrenadeGrantService`/`UnitsPerStep`/`ItemTab`）。
+- `installer/src-tauri/payload/payload.zip` **153,151B / sha8 `55CFE559`**（内嵌同一份 dll 222,720B + `SENTINEL.Min.pdb` 72,300B + 服务端 `0.1.18`）。
+- `installer/dist/SENTINEL-MIN-Setup.exe` **3,522,560B / sha8 `207B1A85` / 21:44:21**（ASCII `0.1.18` ×1、`0.1.17` ×0）；`SENTINEL-MIN-Setup.zip` 1,563,314B / `1DAAEBBF`。
+- `dotnet build -c Release` **0 警告 0 错误**；`cargo build --release --offline` 1m39s，唯一警告是既有的 `server_mod_dir` 未使用。
+- 版本文档四处同步到 0.1.18：`Shared/BuildInfo.cs:17`、`installer/src-tauri/tauri.conf.json:4`、`installer/src-tauri/Cargo.toml:3`、`installer/ui/index.html:90`。
+
+### 待办（真机验收）
+- 五子页签可切换，食品/弹药/手雷能真发放（弹药一次 120 发、拆两叠）。
+- 「全选」只改当前页签，切走再回来数量还在。
+- 退游戏重进：子页签与五类计数都还在（`MinSettings` 落盘）。

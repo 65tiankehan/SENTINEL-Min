@@ -28,6 +28,18 @@ namespace SentinelMin.Core
         /// <summary>玩家页「贵重物品」四样：比特币 / 显卡 / 劳力士 / LEDX，各 0~3。</summary>
         public int[] ValuableCounts = { 1, 1, 1, 1 };
 
+        /// <summary>玩家页「食品与饮水」四样：瓶装水 / Aquamari / 军用干粮 / 炖牛肉罐头。</summary>
+        public int[] FoodCounts = { 1, 1, 1, 1 };
+
+        /// <summary>玩家页「弹药」四样：5.45 BS / 5.56 M855A1 / 7.62 BP / 9x19 AP，一步 = 120 发。</summary>
+        public int[] AmmoCounts = { 1, 1, 1, 1 };
+
+        /// <summary>玩家页「手雷」四样：F-1 / M67 / VOG-25 / RDG-2B。</summary>
+        public int[] GrenadeCounts = { 1, 1, 1, 1 };
+
+        /// <summary>玩家页当前子页签：0 医疗，1 食品，2 弹药，3 手雷，4 贵重。</summary>
+        public int ItemTab;
+
         // 维修
         public bool Enhance = true;
         public bool Spread = true;
@@ -110,8 +122,15 @@ namespace SentinelMin.Core
         {
             if (MedCounts == null || MedCounts.Length != 6) MedCounts = new[] { 2, 1, 2, 1, 2, 1 };
             if (ValuableCounts == null || ValuableCounts.Length != 4) ValuableCounts = new[] { 1, 1, 1, 1 };
+            if (FoodCounts == null || FoodCounts.Length != 4) FoodCounts = new[] { 1, 1, 1, 1 };
+            if (AmmoCounts == null || AmmoCounts.Length != 4) AmmoCounts = new[] { 1, 1, 1, 1 };
+            if (GrenadeCounts == null || GrenadeCounts.Length != 4) GrenadeCounts = new[] { 1, 1, 1, 1 };
             for (int i = 0; i < MedCounts.Length; i++) MedCounts[i] = Mathf.Clamp(MedCounts[i], 0, 3);
             for (int i = 0; i < ValuableCounts.Length; i++) ValuableCounts[i] = Mathf.Clamp(ValuableCounts[i], 0, 3);
+            for (int i = 0; i < FoodCounts.Length; i++) FoodCounts[i] = Mathf.Clamp(FoodCounts[i], 0, 3);
+            for (int i = 0; i < AmmoCounts.Length; i++) AmmoCounts[i] = Mathf.Clamp(AmmoCounts[i], 0, 3);
+            for (int i = 0; i < GrenadeCounts.Length; i++) GrenadeCounts[i] = Mathf.Clamp(GrenadeCounts[i], 0, 3);
+            ItemTab = Mathf.Clamp(ItemTab, 0, 4);
             if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
             Tab = Mathf.Clamp(Tab, 0, 3);
@@ -128,6 +147,9 @@ namespace SentinelMin.Core
                 "|", TeamSize, "|",
                 MedCounts[0], MedCounts[1], MedCounts[2], MedCounts[3], MedCounts[4], MedCounts[5], "|",
                 ValuableCounts[0], ValuableCounts[1], ValuableCounts[2], ValuableCounts[3], "|",
+                FoodCounts[0], FoodCounts[1], FoodCounts[2], FoodCounts[3], "|",
+                AmmoCounts[0], AmmoCounts[1], AmmoCounts[2], AmmoCounts[3], "|",
+                GrenadeCounts[0], GrenadeCounts[1], GrenadeCounts[2], GrenadeCounts[3], "|", ItemTab, "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
                 Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab,
                 "|", Lang, Diagnostics ? "1" : "0");
