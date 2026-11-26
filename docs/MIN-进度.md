@@ -587,3 +587,59 @@ squircle 连续曲率（贝塞尔控制点 235/1024 = 22.95%）、多层渐变�
 - 五子页签可切换，食品/弹药/手雷能真发放（弹药一次 120 发、拆两叠）。
 - 「全选」只改当前页签，切走再回来数量还在。
 - 退游戏重进：子页签与五类计数都还在（`MinSettings` 落盘）。
+
+---
+
+## 0.1.18 续 · 频道文案与视频封面（2026-11-26）
+
+**背景**：0.1.18 打包完成后，需要把 KOOK 频道的两条帖子更新到新版本，并给录制的使用视频配一张封面。两条都不改代码，只产出「给人看的东西」，所以单独立一节，避免和功能改动混在 0.1.18 那一节里。
+
+### 一、频道文案（可直接整段粘贴）
+
+| 文件 | 用途 | 大小 |
+|---|---|---|
+| `docs/kook/公告-0.1.18.md` | #公告 频道正文 | 4,552 B |
+| `docs/kook/下载与安装-0.1.18.md` | #下载与安装 频道正文（安装器作为附件一起发） | 4,853 B |
+
+写法沿用 0.1.17 的三语混排（中文正文 + 英文/俄文小字），但补了三处以前漏掉的：
+- 公告里明确「安装器在本帖下方附件」，0.1.17 只写「见 #下载与安装」，玩家找不到附件。
+- 下载帖新增「从 0.1.17 升级」一节：覆盖安装、配置 `BepInEx\config\SENTINEL-Min.json` 保留、面板右下角应显示 `v0.1.18`。
+- 下载帖写明「弹药 ×1 = 120 发，进包自动拆两叠」——不写清楚会被当成漏发。
+
+### 二、视频封面（纯 HTML 排版，三版）
+
+封面不用画图软件，全部 HTML/CSS/SVG 排出来再截图，改字改色只改一个文件：
+
+| 产物 | 尺寸/大小 | 源 | 出图脚本 |
+|---|---|---|---|
+| `docs/design/video-cover-fuse.png` **推荐** | 1920×1080 / 549,940 B / `7FA05E2B` | `video-cover-fuse.html`（13,855 B） | `shoot-cover-fuse.mjs` |
+| `docs/design/video-cover-min.png` | 1920×1080 / 635,108 B / `F68A3389` | `video-cover.html`（19,670 B） | `shoot-cover.mjs` |
+| `docs/design/video-cover-family.png` | 1920×1080 / 510,585 B / `B54A269B` | 同上（`?p=family`） | 同上 |
+
+- **融合版**照 `E:\WorldModelGeneraor\Phoenix-DRX\docs\images\cover-a.png` 的节奏重排：两行超大中文标题（第二行换色）、中圆点副标题、三个圆点胶囊卖点、语言列表、左下版本条。首屏最大位置给中文卖点（132px「F7 一按 / 全都在里面」），品牌降级为左上徽标——缩到 320px 缩略图也能读。
+- **面板仿真**是照真实 UI 排的（五个子页签、「1 组 = 120 发」、每行只亮一档）。融合版去掉了「红黄绿灯 + 路径」的假窗口条，改成面板右上角悬浮一枚 **F7 键帽**（写「局内呼出」）——MIN 是局内浮层，不是桌面程序，套窗口条反而露怯。
+- **三产品线版**用卡片列 SENTINEL / MIN / SENTINELLink，不画假面板。
+
+重新出图（复用 Tengri 工程的 `node_modules`，Min 不新增依赖）：
+
+```
+cd D:\sptEdior\SENTINEL-Min\docs\design
+$env:NODE_PATH='D:\TengriQaghan\tengriqaghan\node_modules'
+node shoot-cover-fuse.mjs        # 融合版
+node shoot-cover.mjs             # min + family 两张
+```
+
+**教训（踩过一次，记下来）**：Edge 158 在本机用 `msedge --headless=new --screenshot=... <url>` 会报
+`Multiple targets are not supported in headless mode`（exit 13）且不产图；之前偶尔能出图是因为命令行被**已在运行的 Edge 进程**接管了，杀掉所有 msedge 后必现。现在统一走 Playwright（CDP）驱动，稳定。
+
+### 三、真机落盘佐证（0.1.18 装到 `E:\EFT` 后实测）
+
+用户在 `E:\EFT` 装过 0.1.18 并运行，配置里有：
+`"ItemTab": 4`、`"FoodCounts"/"AmmoCounts"/"GrenadeCounts"` 三组数组各 4 项、长度与 `Normalize()` 兜底一致 ⇒ 新字段的**写盘格式与读回路径都通了**。卸载时该文件已备份到 `D:\sptEdior\_diag\min-config-0.1.18-run.json`，要复盘字段结构不必重装。
+
+卸干净的四处（顺带记坑）：`BepInEx\plugins\SENTINEL.Min\`、`SPT_Runtime\user\mods\SENTINEL.Min.Server\`、`BepInEx\config\SENTINEL-Min.json`、`BepInEx\config\com.sentinel.min.cfg`，另加一个容易漏的 `SPT_Runtime\user\mods\SENTINEL.Min.Server.zip`——**这个不清，SPT 启动时仍会加载一遍服务端 mod**。
+
+### 四、待办
+
+- 视频封面上真机图替换：现在右侧是排出来的面板；若拿到原分辨率、只含面板的截图，替换 `.win` 内层即可，版式不动。
+- `docs/kook/*0.1.18.md` 已就绪但**尚未发到频道**（等用户贴）。
