@@ -40,6 +40,12 @@ namespace SentinelMin.Core
         /// <summary>玩家页当前子页签：0 医疗，1 食品，2 弹药，3 手雷，4 贵重。</summary>
         public int ItemTab;
 
+        /// <summary>
+        /// 子弹模式：0 普通、1 冲击、2 吸血（见 <see cref="Features.BulletMode"/>）。
+        /// 存 int 而不是枚举，是为了老配置文件缺字段时能安全落到 0。
+        /// </summary>
+        public int BulletMode;
+
         // 维修
         public bool Enhance = true;
         public bool Spread = true;
@@ -131,6 +137,7 @@ namespace SentinelMin.Core
             for (int i = 0; i < AmmoCounts.Length; i++) AmmoCounts[i] = Mathf.Clamp(AmmoCounts[i], 0, 3);
             for (int i = 0; i < GrenadeCounts.Length; i++) GrenadeCounts[i] = Mathf.Clamp(GrenadeCounts[i], 0, 3);
             ItemTab = Mathf.Clamp(ItemTab, 0, 4);
+            BulletMode = Mathf.Clamp(BulletMode, 0, 2); // 0 普通 / 1 冲击 / 2 吸血
             if (TeamSize < 1 || TeamSize > 3) TeamSize = 3;
             Grade = Mathf.Clamp(Grade, 0, 2);
             Tab = Mathf.Clamp(Tab, 0, 3);
@@ -150,6 +157,7 @@ namespace SentinelMin.Core
                 FoodCounts[0], FoodCounts[1], FoodCounts[2], FoodCounts[3], "|",
                 AmmoCounts[0], AmmoCounts[1], AmmoCounts[2], AmmoCounts[3], "|",
                 GrenadeCounts[0], GrenadeCounts[1], GrenadeCounts[2], GrenadeCounts[3], "|", ItemTab, "|",
+                BulletMode, "|",
                 Enhance ? "1" : "0", Spread ? "1" : "0", Jam ? "1" : "0", Armor ? "1" : "0",
                 Forever ? "1" : "0", RepairWeapon ? "1" : "0", RepairArmor ? "1" : "0", "|", Grade, "|", Tab,
                 "|", Lang, Diagnostics ? "1" : "0");

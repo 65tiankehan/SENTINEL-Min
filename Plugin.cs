@@ -45,6 +45,12 @@ namespace SentinelMin
             _panel = new MinPanel(settings);
             Core.BodyguardSpawnService.SetLogger(message => Logger.LogInfo(message));
             UI.MinAudio.Initialize(message => Logger.LogInfo(message));
+
+            // 子弹模式：这是 Min 里第一处真正打 Harmony 补丁的地方（之前只有 CompatLedger 读别人的补丁）。
+            // 装不上不影响面板与发放功能，只记一行日志。
+            Features.BulletEffectRuntime.SyncFromSettings(settings.BulletMode);
+            Features.BulletEffectPatches.Install();
+
             Log.LogInfo("[MIN] " + Shared.BuildInfo.Describe() + " 已加载；" + _toggleKey.Value + " 开关面板");
         }
 
@@ -74,6 +80,12 @@ namespace SentinelMin
             Core.RepairEnhanceService.Tick(Core.MinSettings.Current);
             PushSettings();
             TickAutoSpawn();
+
+            // 子弹模式：档位可能被面板或配置文件改过，每帧对齐一次（比较是整数，代价可忽略），
+            // 顺便清掉过期的弹道登记项。
+            Features.BulletEffectRuntime.SyncFromSettings(Core.MinSettings.Current.BulletMode);
+            Features.BulletEffectRuntime.Tick();
+
             if (Input.GetKeyDown(_toggleKey.Value))
             {
                 SetPanelVisible(!_panel.Visible);
@@ -152,6 +164,7 @@ namespace SentinelMin
                     Core.BodyguardDoors.Reset();
                     Core.BotSpawnEngine.ResetBundleCache();
                     Core.BodyguardSpawnService.Initialize(message => Logger.LogInfo(message));
+                    Features.BulletEffectRuntime.ResetRaidState(); // 上一局的 Shot 指针跨局无效
                     // 自动生成留 4 秒：等世界与 BotSpawner 就绪，避免开局那次必然失败。
                     _autoSpawnAt = Core.MinSettings.Current.AutoSpawn ? Time.time + 4f : 0f;
                     _autoSpawnTries = 0;
@@ -160,6 +173,7 @@ namespace SentinelMin
                 {
                     _autoSpawnAt = 0f;
                     Core.BodyguardAiRegistry.Clear();
+                    Features.BulletEffectRuntime.ResetRaidState();
                 }
             }
 

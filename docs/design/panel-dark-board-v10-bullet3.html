@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SENTINEL MIN · 设计稿 v10（子弹模式：普通 / 冲击 / 吸血）</title>
+<style>
+  :root{
+    --page:#0b0c0e; --panel:#1b1d22; --panel2:#202329; --fill:#2a2e36;
+    --line:#31353d; --text:#f2f4f7; --dim:#a7aeb8; --dim2:#767d88;
+    --blue:#0a84ff; --amber:#ff9a0a; --teal:#64d2ff; --red:#ff453a; --green:#32d74b;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--page);color:var(--text);
+       font:400 13px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+       padding:34px 40px 60px}
+  h1{font-size:21px;font-weight:700;letter-spacing:.4px}
+  .sub{color:var(--dim);font-size:12.5px;margin:6px 0 26px}
+  .row{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+  .cell{width:392px}
+  .cap{font-size:12px;color:var(--dim);margin-bottom:10px;height:34px}
+  .cap b{color:var(--text)}
+
+  .panel{width:392px;background:var(--panel);border-radius:var(--radius);
+         border:1px solid rgba(255,255,255,.055);padding:12px;
+         box-shadow:0 24px 60px -30px #000}
+  .head{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+  .mark{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+        background:linear-gradient(180deg,#ffcb73,#ff9a0a);color:#1a1206;
+        font-weight:800;font-size:15px}
+  .brand{font-size:13px;font-weight:700;letter-spacing:.6px}
+  .meta{font-size:9.5px;color:var(--dim2);letter-spacing:.3px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}
+  .tab{flex:1;height:26px;border-radius:9px;display:grid;place-items:center;
+       font-size:11px;color:var(--dim)}
+  .tab.on{background:var(--fill);color:var(--text);font-weight:600}
+  .grant{display:flex;gap:8px;margin-bottom:9px}
+  .primary{flex:1;height:44px;border-radius:12px;background:linear-gradient(180deg,#3aa0ff,var(--blue));
+           display:grid;place-items:center;font-size:13px;font-weight:700}
+  .ghost{width:52px;height:44px;border-radius:12px;background:var(--fill);
+         display:grid;place-items:center;font-size:11px;color:var(--dim)}
+  .subseg{display:flex;gap:4px;margin-bottom:10px}
+  .subseg div{flex:1;height:26px;border-radius:8px;display:grid;place-items:center;
+              font-size:10.5px;color:var(--dim2);background:#1e2127}
+  .subseg div.on{background:#e8b25c;color:#2a1c08;font-weight:700}
+
+  .glabel{font-size:10.5px;color:var(--dim2);margin:2px 2px 6px}
+  .glabel b{color:var(--dim)}
+  .card{background:var(--panel2);border-radius:12px;border:1px solid rgba(255,255,255,.04);
+        padding:9px 9px 7px;margin-bottom:10px}
+  .rowline{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.035)}
+  .rowline:last-child{border-bottom:0}
+  .chip{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+        font-size:12px;font-weight:700;background:rgba(255,154,10,.16);color:var(--amber)}
+  .chip.b{background:rgba(10,132,255,.18);color:#6ab7ff}
+  .chip.g{background:rgba(50,215,75,.15);color:var(--green)}
+  .chip.r{background:rgba(255,69,58,.15);color:var(--red)}
+  .rtitle{font-size:12.5px;font-weight:600}
+  .rhint{font-size:9.5px;color:var(--dim2);margin-top:2px}
+  .pills{margin-left:auto;display:flex;gap:3px}
+  .pills span{width:24px;height:20px;border-radius:6px;display:grid;place-items:center;
+              font-size:9.5px;color:var(--dim2);background:#282c33}
+  .pills span.on{background:var(--blue);color:#fff;font-weight:700}
+  .foot{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim2);
+        padding:6px 4px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:4px}
+
+  /* 子弹模式：三档一行 */
+  .modecard{background:var(--panel2);border-radius:12px;border:1px solid rgba(255,255,255,.05);
+            padding:9px}
+  .mhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .mhead .t{font-size:12.5px;font-weight:700}
+  .mhead .v{margin-left:auto;font-size:11px;color:#ff8b82;font-weight:700}
+  .seg3{display:flex;gap:5px}
+  .seg3 span{flex:1;height:30px;border-radius:9px;display:grid;place-items:center;
+             font-size:11.5px;color:var(--dim);background:#282c33}
+  .seg3 span.on{background:linear-gradient(180deg,#ff7b6b,#e5352b);color:#fff;font-weight:700}
+  .seg3 span.on.sp{background:linear-gradient(180deg,#ffb35c,#e08a00);color:#2a1c08}
+  .mhint{font-size:9.5px;color:var(--dim2);margin-top:8px;line-height:1.45}
+  .mhint b{color:#ffb0a8;font-weight:600}
+
+  .legend{margin-top:6px;font-size:9.5px;color:var(--dim2);line-height:1.5}
+  .legend i{font-style:normal;color:var(--dim)}
+
+  .note{margin-top:26px;font-size:12px;color:var(--dim);max-width:1180px}
+  .note b{color:var(--text)}
+  .note ul{margin:8px 0 0 18px}
+  .note li{margin:3px 0}
+  code{font-family:Consolas,monospace;font-size:11.5px;color:#c9d1d9;background:#1c1f25;padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+
+<h1>SENTINEL MIN · 设计稿 v10（子弹模式只留三档：普通 / 冲击 / 吸血）</h1>
+<div class="sub">三档一行刚好，每格约 112 px；不再有两行、也不再有英文溢出问题。</div>
+
+<div class="row">
+
+  <!-- ① 推荐：3 档，吸血选中 -->
+  <div class="cell">
+    <div class="cap">① <b>推荐</b>：玩家 → 弹药，卡在弹药列表上方（吸血选中态）</div>
+    <div class="panel">
+      <div class="head">
+        <div class="mark">M</div>
+        <div><div class="brand">SENTINEL MIN</div><div class="meta">SPT 4.1.6 · 本地 PV E · v0.1.20</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab">保镖</div><div class="tab on">玩家</div><div class="tab">维修</div><div class="tab">设置</div>
+      </div>
+      <div class="grant"><div class="primary">发放到背包</div><div class="ghost">全选</div></div>
+      <div class="subseg">
+        <div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div>
+      </div>
+
+      <div class="glabel">子弹效果　<b>仅影响你打出的子弹</b></div>
+      <div class="modecard">
+        <div class="mhead"><div class="t">子弹模式</div><div class="v">吸血</div></div>
+        <div class="seg3"><span>普通</span><span>冲击</span><span class="on">吸血</span></div>
+        <div class="mhint">每发命中回复生命，上限 <b>18/发</b>；不伤自己与队友。</div>
+      </div>
+
+      <div class="glabel">常用弹药　<b>1 组 = 120 发</b></div>
+      <div class="card">
+        <div class="rowline"><div class="chip">545</div>
+          <div><div class="rtitle">5.45×39 BS</div><div class="rhint">穿透 51，AK 系万能油</div></div>
+          <div class="pills"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+        <div class="rowline"><div class="chip b">556</div>
+          <div><div class="rtitle">5.56×45 M855A1</div><div class="rhint">穿透 47，M4 系首选</div></div>
+          <div class="pills"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span>社区 KOOK</span><span>F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ② 冲击选中态 -->
+  <div class="cell">
+    <div class="cap">② 冲击选中态：底注换成范围与伤害说明</div>
+    <div class="panel">
+      <div class="head">
+        <div class="mark">M</div>
+        <div><div class="brand">SENTINEL MIN</div><div class="meta">SPT 4.1.6 · 本地 PV E · v0.1.20</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab">保镖</div><div class="tab on">玩家</div><div class="tab">维修</div><div class="tab">设置</div>
+      </div>
+      <div class="grant"><div class="primary">发放到背包</div><div class="ghost">全选</div></div>
+      <div class="subseg">
+        <div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div>
+      </div>
+      <div class="glabel">子弹效果　<b>仅影响你打出的子弹</b></div>
+      <div class="modecard">
+        <div class="mhead"><div class="t">子弹模式</div><div class="v" style="color:#ffb35c">冲击</div></div>
+        <div class="seg3"><span>普通</span><span class="on sp">冲击</span><span>吸血</span></div>
+        <div class="mhint">命中点 <b>7 米</b>内敌人受冲击：18–70 伤害并被推开；不伤自己与队友。</div>
+      </div>
+      <div class="glabel">常用弹药　<b>1 组 = 120 发</b></div>
+      <div class="card">
+        <div class="rowline"><div class="chip">545</div>
+          <div><div class="rtitle">5.45×39 BS</div><div class="rhint">穿透 51，AK 系万能油</div></div>
+          <div class="pills"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+        <div class="rowline"><div class="chip b">556</div>
+          <div><div class="rtitle">5.56×45 M855A1</div><div class="rhint">穿透 47，M4 系首选</div></div>
+          <div class="pills"><span>×3</span><span>×2</span><span class="on">×1</span><span>×0</span></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span>社区 KOOK</span><span>F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ③ 普通态 + 对照 -->
+  <div class="cell">
+    <div class="cap">③ 普通选中态（默认值）：底注说明「不改动任何子弹行为」</div>
+    <div class="panel">
+      <div class="head">
+        <div class="mark">M</div>
+        <div><div class="brand">SENTINEL MIN</div><div class="meta">SPT 4.1.6 · 本地 PV E · v0.1.20</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab">保镖</div><div class="tab on">玩家</div><div class="tab">维修</div><div class="tab">设置</div>
+      </div>
+      <div class="grant"><div class="primary">发放到背包</div><div class="ghost">全选</div></div>
+      <div class="subseg">
+        <div>医疗</div><div>食品</div><div class="on">弹药</div><div>手雷</div><div>贵重</div>
+      </div>
+      <div class="glabel">子弹效果　<b>仅影响你打出的子弹</b></div>
+      <div class="modecard">
+        <div class="mhead"><div class="t">子弹模式</div><div class="v" style="color:var(--dim)">普通</div></div>
+        <div class="seg3"><span class="on" style="background:linear-gradient(180deg,#4a5058,#3a3f47);color:#fff">普通</span><span>冲击</span><span>吸血</span></div>
+        <div class="mhint">原版弹道与伤害，不附加任何效果。</div>
+      </div>
+      <div class="glabel">常用弹药　<b>1 组 = 120 发</b></div>
+      <div class="card">
+        <div class="rowline"><div class="chip">545</div>
+          <div><div class="rtitle">5.45×39 BS</div><div class="rhint">穿透 51，AK 系万能油</div></div>
+          <div class="pills"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+        <div class="rowline"><div class="chip b">556</div>
+          <div><div class="rtitle">5.56×45 M855A1</div><div class="rhint">穿透 47，M4 系首选</div></div>
+          <div class="pills"><span>×3</span><span>×2</span><span class="on">×1</span><span>×0</span></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span>社区 KOOK</span><span>F7 收起</span></div>
+    </div>
+  </div>
+
+  <!-- ④ 英文 -->
+  <div class="cell">
+    <div class="cap">④ 英文版：<code>Shockwave</code> / <code>Lifesteal</code> 三格仍宽裕</div>
+    <div class="panel">
+      <div class="head">
+        <div class="mark">M</div>
+        <div><div class="brand">SENTINEL MIN</div><div class="meta">SPT 4.1.6 · Local PvE · v0.1.20</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab">Guard</div><div class="tab on">Items</div><div class="tab">Repair</div><div class="tab">Settings</div>
+      </div>
+      <div class="grant"><div class="primary">Grant to inventory</div><div class="ghost">All</div></div>
+      <div class="subseg">
+        <div>Medical</div><div>Food</div><div class="on">Ammo</div><div>Gren</div><div>Value</div>
+      </div>
+      <div class="glabel">BULLET EFFECT　<b>affects your rounds only</b></div>
+      <div class="modecard">
+        <div class="mhead"><div class="t">Bullet mode</div><div class="v">Lifesteal</div></div>
+        <div class="seg3"><span>Normal</span><span>Shockwave</span><span class="on">Lifesteal</span></div>
+        <div class="mhint">Heals up to <b>18 HP</b> per hit; never damages you or squadmates.</div>
+      </div>
+      <div class="glabel">COMMON AMMO　<b>1 stack = 120 rounds</b></div>
+      <div class="card">
+        <div class="rowline"><div class="chip">545</div>
+          <div><div class="rtitle">5.45×39 BS</div><div class="rhint">Pen 51, all-round AK load</div></div>
+          <div class="pills"><span>×3</span><span class="on">×2</span><span>×1</span><span>×0</span></div></div>
+        <div class="rowline"><div class="chip b">556</div>
+          <div><div class="rtitle">5.56×45 M855A1</div><div class="rhint">Pen 47, M4 go-to</div></div>
+          <div class="pills"><span>×3</span><span>×2</span><span class="on">×1</span><span>×0</span></div></div>
+      </div>
+      <div class="foot"><span>SPT 4.1.6</span><span>KOOK</span><span>F7 hide</span></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="note">
+  <b>三档的含义（照免费版实现口径）：</b>
+  <ul>
+    <li><b>普通</b> <code>BulletMode.Normal</code> —— 原版弹道与伤害，默认值。</li>
+    <li><b>冲击</b> <code>BulletMode.Shockwave</code> —— 命中点 <b>7 米</b>半径内敌人：伤害 <b>18–70</b>（按距离衰减）+ 刚体推离；不伤自己与队友。</li>
+    <li><b>吸血</b> <code>BulletMode.Vampiric</code> —— 每发有效命中回复生命，<b>上限 18/发</b>，满血时不触发。</li>
+  </ul>
+  <b>顺序：</b>按「普通 → 冲击 → 吸血」排，普通在最左当基线，要复位时最快点到；你要换成「冲击 → 吸血 → 普通」改一行字就行。
+  <b>移植量（只留两档后轻很多）：</b>需要 <code>ShockwaveEffectService</code>（范围查询 + 刚体推离 + 距离衰减伤害，约 300 行）、<code>VampiricHealService</code>（约 120 行）、<code>SpecialBulletRules</code> 里关系/防误伤判定子集（约 150 行），加一个精简的命中管线（约 200 行）—— 合计 <b>约 600–800 行</b>，原本整套七档是 2–3 千行。
+  <b>不做的部分：</b>爆炸/燃烧/标记/EMP 四档（涉及地面火、EMP 对设备、标记渲染），以及它们的视觉服务与去重矩阵。
+</div>
+
+</body>
+</html>

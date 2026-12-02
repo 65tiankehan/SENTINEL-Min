@@ -695,3 +695,58 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 
 ### 教训
 凡是「用 `GUI.matrix` 缩放 + 自己算命中」的 IMGUI 面板，都必须留一条「非 1 倍缩放」的验证路径；只在 1080p 自测等于没测。
+---
+
+## 0.1.20（2026-12-02）· 玩家页新增「子弹模式」（普通 / 冲击 / 吸血）
+
+三档，从免费版 SPT SENTINEL 移植两档效果；位置在**玩家 → 弹药**子页签顶部，弹药列表之上。
+
+### 为什么放在弹药页
+子弹模式只影响打出去的子弹，和弹药同屏最省一次跳转；弹药页只有 4 行，留白最多，加一张 92px 的卡不会把面板撑高到要滚动。医疗/食品/手雷/贵重四个子页签完全不出现这张卡。
+
+### 三档语义
+| 档位 | 行为 | 参数 |
+|---|---|---|
+| 普通（默认） | 原版弹道与伤害，不附加任何效果 | — |
+| 冲击 | 命中点 7 米内**敌人**受钝击伤害并被推开 | 伤害 18–70（`max - (max-min)·(d/r)²`）、推离 `Lerp(1.5, 5.5, falloff)`、`MovementPause Lerp(0.2, 0.6, falloff)`、刚体冲量 450 |
+| 吸血 | 每发**有效命中**回复生命，上限 18/发 | 七部位按「缺失比例降序」补，满血或未造成伤害不触发 |
+
+铁律：只作用于敌人。自己与登记在案的保镖既不挨伤害也不被推。
+
+### 代码结构
+| 文件 | 作用 |
+|---|---|
+| `Features\BulletMode.cs` | 三档枚举，取值与 `MinSettings.BulletMode` 的 int 一一对应（顺序不可改，改了老存档会读错档） |
+| `Features\BulletEffectRuntime.cs` | 状态机：登记 → 预处理 → 生效；池化 Shot 的旧记录清理；档位同步；过期登记清理 |
+| `Features\ShockwaveService.cs` | 冲击波：`OverlapSphereNonAlloc` 找敌人 → 视线过滤 → 推离 + 钝击伤害；松散刚体冲量 |
+| `Features\VampiricHealService.cs` | 吸血：`ActiveHealthController.Heal` 按部位缺口分配，返回实际回复量 |
+| `Features\BulletEffectPatches.cs` | 三个 Harmony 挂点（Min 里第一次真正打补丁） |
+| `UI\MinPanel.cs` | `DrawBulletMode` 卡片 + `ContentHeight` 加高；说明文字随档位变 |
+| `Core\MinSettings.cs` | `int BulletMode` + `Normalize` 夹取 + 进 `Snapshot()`（否则切档不落盘） |
+| `Plugin.cs` | Awake 装补丁 + 同步档位；Update 每帧对齐档位并 Tick；进出图 `ResetRaidState()` |
+
+### 挂点
+1. `BallisticsCalculator.CreateShot` → Postfix：登记这一发（`Parent != null` 的破片放过；`PlayerProfileID` 必须等于本地玩家，抢别人的子弹会让敌人的枪触发我们的效果）
+2. `GameWorld.ShotDelegate(Shot)` → Prefix 判定 / Postfix 生效
+3. `EFT.ClientGameWorld.ShotDelegate(Shot)` → 同上（局内实际走这条）
+
+装不上只记一行日志，面板与发放功能照常：`[MIN] bullet-effect patches=3 (CreateShot, GameWorld.ShotDelegate, ClientGameWorld.ShotDelegate)`
+
+### 产物
+| 文件 | 字节 | sha256 前 8 |
+|---|---:|---|
+| `bin\Release\SENTINEL.Min.dll` | 237,568 | `F284FB14` |
+| `installer\src-tauri\payload\payload.zip` | 163,516 | `71F478B8` |
+| `installer\dist\SENTINEL-MIN-Setup.exe` | 3,532,800 | `321574B6` |
+| `installer\dist\SENTINEL-MIN-Setup.zip` | 1,573,012 | `CAD35E77` |
+
+- 版本串：dll 内 UTF-16 `0.1.20` ×10、`0.1.19` ×0。
+- 构建：`dotnet build -c Release` 0 警告 0 错误；`cargo build --release --offline` 通过（唯一警告仍是既有 `server_mod_dir` 未使用）。
+
+### 踩坑
+1. `Item` 在 `EFT.InventoryLogic`，不在 `EFT`；`ActiveHealthController` 在 `EFT.HealthSystem`。
+2. `EBulletState` 是 `Shot` 的嵌套枚举（`Shot.EBulletState`），不是顶层类型。
+3. `BodyPartCollider.Player` 是 `IPlayer`，要 `as Player` 才能进我们的判定。
+4. `PlayerBones` 没有 `Chest` 字段（0.16 里是 `Neck`/`Shoulders`），冲击波距离改取 `BodyPartCollider.Center`。
+5. `Harmony.UnpatchAll(string)` 已过时，改用实例 `UnpatchSelf()`。
+6. 用 PowerShell 解码整个 dll 找中文字面量会漏（元数据堆不对齐，UTF-16 解码错位）；要按字节比对 `Encoding.Unicode.GetBytes`。

@@ -264,6 +264,7 @@ namespace SentinelMin.UI
                 // 玩家页：一排子页签 + 一张卡片（医疗 6 行、其余 4 行），一次只显示一个子页签
                 tabs += SubTabHeight + 14f;
                 rows = RowCount(1, itemTab) * MinTheme.RowHeight + 18f;
+                if (itemTab == 2) rows += BulletCardBlock; // 弹药子页签多一张「子弹模式」卡
             }
 
             // 设置页的语言行是「标题 + 四段」，比普通行高 14px；社区卡片也要算进去
@@ -629,6 +630,7 @@ namespace SentinelMin.UI
                     break;
 
                 case 2:
+                    DrawBulletMode(panel, ref y);
                     GroupTitle(panel, ref y, L("常用弹药", "Common ammo", "常用弾薬", "Ходовые патроны"),
                         PageMeta(L("1 组 = 120 发", "1 pack = 120 rounds", "1 組 = 120 発", "1 пачка = 120 патр.")));
                     y = Card(panel, y, 4, (row, rowY) =>
@@ -1061,6 +1063,96 @@ namespace SentinelMin.UI
         }
 
         // ── 组件 ───────────────────────────────────────────────
+        /// <summary>子弹模式卡片高度：标题行 + 三档分段 + 说明行 + 内边距。</summary>
+        private const float BulletCardHeight = 92f;
+
+        /// <summary>子弹模式整块占用的竖向空间（卡片 + 下方留白），ContentHeight 要算上。</summary>
+        internal const float BulletCardBlock = BulletCardHeight + 16f;
+
+        /// <summary>三档标签，顺序必须与 <see cref="Features.BulletMode"/> 的取值一致。</summary>
+        private static string[] BulletModeLabels()
+        {
+            return new[]
+            {
+                L("普通", "Normal", "通常", "Обычные"),
+                L("冲击", "Shockwave", "衝撃", "Ударные"),
+                L("吸血", "Lifesteal", "吸血", "Вампир"),
+            };
+        }
+
+        /// <summary>当前档位的说明：选中哪档就告诉玩家这档到底做什么，不然等于让玩家猜。</summary>
+        private static string BulletModeHint(int mode)
+        {
+            switch (mode)
+            {
+                case 1:
+                    return L("命中点 7 米内敌人受 18–70 钝击并被推开，不伤自己与队友。",
+                        "Blunt 18-70 within 7 m plus knockback; never hits you or your squad.",
+                        "着弾点 7m 以内の敵に 18–70 の打撃＋ノックバック。味方には無害。",
+                        "18–70 урона в радиусе 7 м и отбрасывание; своих не задевает.");
+                case 2:
+                    return L("每发有效命中回复生命，上限 18/发；满血或未造成伤害不触发。",
+                        "Heals up to 18 HP per real hit; no heal at full HP or on blocked shots.",
+                        "有効命中ごとに最大 18 HP 回復。満タンや無効命中では発動しない。",
+                        "До 18 HP за попадание; не срабатывает при полном HP или без урона.");
+                default:
+                    return L("原版弹道与伤害，不附加任何效果。",
+                        "Vanilla ballistics and damage, no extra effect.",
+                        "バニラの弾道とダメージ。追加効果なし。",
+                        "Стандартная баллистика и урон, без эффектов.");
+            }
+        }
+
+        private static string BulletModeLabel(int mode)
+        {
+            var labels = BulletModeLabels();
+            int index = mode < 0 ? 0 : (mode > 2 ? 2 : mode);
+            return labels[index];
+        }
+
+        private static Color BulletModeColor(int mode)
+        {
+            switch (mode)
+            {
+                case 1: return MinTheme.Orange;
+                case 2: return MinTheme.Red;
+                default: return MinTheme.LabelSecondary;
+            }
+        }
+
+        /// <summary>
+        /// 子弹模式卡（只在「玩家 → 弹药」子页签出现）。
+        /// 位置放在弹药列表上方：这一档只影响打出去的子弹，和弹药同屏最省一次跳转。
+        /// </summary>
+        private void DrawBulletMode(Rect panel, ref float y)
+        {
+            float x = panel.x + 14f;
+            float width = panel.width - 28f;
+            var card = new Rect(x, y, width, BulletCardHeight);
+            MinDraw.Round(card, MinTheme.CardBg, MinTheme.CardRadius);
+
+            MinDraw.Text(new Rect(x + 14f, y + 9f, width - 120f, 18f),
+                L("子弹模式", "Bullet mode", "弾丸モード", "Режим пуль"),
+                12, MinTheme.LabelPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            MinDraw.Text(new Rect(x + width - 120f, y + 9f, 106f, 18f),
+                BulletModeLabel(_settings.BulletMode), 12, BulletModeColor(_settings.BulletMode),
+                TextAnchor.MiddleRight, FontStyle.Bold);
+
+            int picked = MinDraw.Segment(new Rect(x + 12f, y + 33f, width - 24f, 26f),
+                BulletModeLabels(), _settings.BulletMode, 11);
+            if (picked != _settings.BulletMode)
+            {
+                _settings.BulletMode = picked;
+                Features.BulletEffectRuntime.SyncFromSettings(picked); // 立刻生效，不用等下一帧
+            }
+
+            MinDraw.Text(new Rect(x + 14f, y + 63f, width - 28f, 18f),
+                BulletModeHint(_settings.BulletMode), 10, MinTheme.LabelTertiary);
+
+            y += BulletCardBlock;
+        }
+
         private static void GroupTitle(Rect panel, ref float y, string title, string meta)
         {
             float x = panel.x + 22f;
