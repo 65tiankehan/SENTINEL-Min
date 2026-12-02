@@ -845,3 +845,32 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 | `ply>0`、`ene=0` | 关系判定把敌人当成了自己人（要查 `GetRelation`） |
 | `ene>0`、`hit=0` | 视线判定仍在误杀（继续放宽/或直接对 2 m 内免检） |
 | `hit>0` 却无感 | 伤害被护甲吃（blunt、穿透 0）或 `ApplyHit` 被游戏丢弃 |
+## 0.1.23（2026-12-03）· 冲击波「永远 hit=0」的真因：物理查询数组被填满
+
+### 0.1.22 真机日志（关键片段）
+```
+[MIN][子弹] mode=Shockwave track=57(parent 0, noLocal 0, pidMiss 34, ok 23)
+            prep=23(worth 23) shock=23(hit 0, col 64 ply 0 ene 0)
+[MIN][子弹] mode=Shockwave track=108(... ok 31) prep=31(worth 31) shock=31(hit 0, col 64 ply 0 ene 0)
+[MIN][子弹] mode=Shockwave track=11(... ok 11) prep=11(worth 11) shock=11(hit 0, col 64 ply 0 ene 0)
+```
+- `col` **恒为 64**，而 `Hits = new Collider[64]` —— 这不是巧合，是 `Physics.OverlapSphereNonAlloc` **把数组填满了**。
+- 7 米半径内先被物理引擎塞进来的是地面、墙、箱子、尸体这些静态/无关碰撞体；`BodyPartCollider` 排在后面 ⇒ 循环从没看到任何一个玩家 ⇒ `ply=0 / ene=0 / hit=0`。
+- 这次是我改出来的回归：免费版用的是**分配版** `Physics.OverlapSphere`（结果不截断），我为了「避免每发分配」换成了 `NonAlloc + 64`，把功能换没了。典型的「优化出 bug」。
+- 也顺带解释了 0.1.22 为什么「补了视线修正仍然 hit=0」：根本走不到视线那一步。
+
+### 本轮改动（提交 `c16b1dc`）
+1. `Features\ShockwaveService.cs`：`Hits` 64 → **512**；新增 `LastTruncated` 累计计数；`OverlapSphereNonAlloc` 返回 `count >= Hits.Length` 时**改走分配版** `Physics.OverlapSphere(origin, radius, ~0, QueryTriggerInteraction.Ignore)` 拿全量（冲击是低频事件，每发一次分配可以接受，正确性优先）。
+2. 日志行加 `trunc N`，以后再截断能立刻看见。
+3. 版本 0.1.23。
+
+### 产物（0.1.23）
+- `SENTINEL.Min.dll` **241,664 B / `0A458673`**
+- `payload.zip` 166,135 B / `0CAE47D1`
+- `SENTINEL-MIN-Setup.exe` 3,535,360 B / `C46705C2`；zip 1,576,054 B / `FC4AB13F`
+- 游戏运行中（进程占用 dll）⇒ 本轮**未覆盖部署**，需退出游戏后装 `installer\dist\SENTINEL-MIN-Setup.exe` 或让我直接覆盖。
+
+### 教训
+- `OverlapSphereNonAlloc` 的返回值 == 数组长度时**必须当成截断**，不能当成「正好装满」。所有物理查询都要留这个判断。
+- 物理查询结果顺序不可依赖：静态几何体先来，角色可能在最后。
+- 上一版把「观测」和「调用」分开了，才让这个问题在 0.1.21/0.1.22 连续两轮里看起来像「链路正常」。

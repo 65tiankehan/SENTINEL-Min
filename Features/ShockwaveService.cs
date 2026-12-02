@@ -27,7 +27,9 @@ namespace SentinelMin.Features
         /// <summary>刚体被推的冲量（免费版实测手感值）。</summary>
         private const float ExplosionForce = 450f;
 
-        private static readonly Collider[] Hits = new Collider[64];
+        // 512 而不是 64：0.1.22 的日志里 col 恒为 64 = 数组被填满（OverlapSphere 结果被截断），
+        // 敌人排在后面根本没被看到，所以 ply/ene/hit 全是 0。实测结果通常个位数，512 够用。
+        private static readonly Collider[] Hits = new Collider[512];
         private static readonly HashSet<Player> Seen = new HashSet<Player>();
         private static readonly List<BodyPartCollider> Targets = new List<BodyPartCollider>(8);
         private static readonly List<float> TargetDistanceSqr = new List<float>(8);
@@ -36,6 +38,7 @@ namespace SentinelMin.Features
         internal static int LastColliders { get; private set; }
         internal static int LastPlayers { get; private set; }
         internal static int LastEnemies { get; private set; }
+        internal static int LastTruncated { get; private set; }   // 累计：数组被填满、改走分配版查询的次数
         internal static int LastAffected { get; private set; }
 
         /// <summary>施加一次冲击波，返回被影响到的敌人数（日志/自检用）。</summary>
@@ -77,12 +80,21 @@ namespace SentinelMin.Features
             LastColliders = LastPlayers = LastEnemies = LastAffected = 0;
 
             int count = Physics.OverlapSphereNonAlloc(origin, radius, Hits, ~0, QueryTriggerInteraction.Ignore);
+            Collider[] found = Hits;
+            if (count >= Hits.Length)
+            {
+                // 非分配版把数组填满了 ⇒ 还有对象没被看见。宁可分配一次也要看全，
+                // 否则就是 0.1.22 那个「shock 有、hit 恒 0」的假象。
+                LastTruncated++;
+                found = Physics.OverlapSphere(origin, radius, ~0, QueryTriggerInteraction.Ignore);
+                count = found.Length;
+            }
             LastColliders = count;
             LastPlayers = 0;
             LastEnemies = 0;
             for (int i = 0; i < count; i++)
             {
-                var collider = Hits[i];
+                var collider = found[i];
                 if (collider == null) continue;
 
                 var bodyPart = collider.GetComponentInParent<BodyPartCollider>();

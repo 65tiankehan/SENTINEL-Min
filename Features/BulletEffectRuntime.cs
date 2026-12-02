@@ -100,7 +100,7 @@ namespace SentinelMin.Features
                           " track=" + _nTrack + "(parent " + _nParent + ", noLocal " + _nNoLocal +
                           ", pidMiss " + _nProfileMiss + ", ok " + _nTrackOk + ")" +
                           " prep=" + _nPrep + "(worth " + _nPrepWorth + ")" +
-                          " shock=" + _nShock + "(hit " + _nShockHit + ", col " + _nShockCol + " ply " + _nShockPly + " ene " + _nShockEne + ")" + " vamp=" + _nVamp + "(skip " + _nVampSkip + ")" +
+                          " shock=" + _nShock + "(hit " + _nShockHit + ", col " + _nShockCol + " ply " + _nShockPly + " ene " + _nShockEne + ", trunc " + ShockwaveService.LastTruncated + ")" + " vamp=" + _nVamp + "(skip " + _nVampSkip + ")" +
                           " ex=" + _nExcept +
                           " shotPid=" + _sampleShotPid + " localPid=" + _sampleLocalPid +
                           " tracked=" + Shots.Count;
