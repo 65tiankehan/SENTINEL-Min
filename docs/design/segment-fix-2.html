@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>竖线成因与修法（几何账）</title>
+<style>
+  :root{--card:#2c2c2e;--track:rgba(118,118,128,.24);--fill:#4a4a4e;}
+  body{margin:0;padding:26px;background:#151517;color:#eee;
+       font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+  h2{margin:0 0 10px;font-size:17px}
+  p{margin:0 0 16px;font-size:12.5px;color:#a2a2aa;line-height:1.75;max-width:1200px}
+  .row{display:flex;gap:28px;align-items:flex-start}
+  .box{width:364px;background:var(--card);border-radius:16px;padding:14px}
+  .track{position:relative;height:26px;background:var(--track);border-radius:11px;display:flex}
+  .cell{flex:1;display:grid;place-items:center;font-size:11px;color:rgba(235,235,245,.6)}
+  .cell.on{background:var(--fill);color:#fff;font-weight:700}
+  .cell.on.first{border-radius:9px 0 0 9px}
+  .ko{font-family:Consolas,monospace;font-size:12px;color:#ffd08a}
+  .tag{font-size:11.5px;color:#8b8b93;margin-top:9px;line-height:1.6}
+  table{border-collapse:collapse;font-size:12px;margin:0 0 18px}
+  td,th{border:1px solid #333;padding:5px 12px;text-align:left}
+  th{color:#cfcfd6;font-weight:600;background:#202024}
+  code{font-family:Consolas,monospace;color:#9fe3a0}
+</style>
+</head>
+<body>
+<h2>第二次修：竖线的真因是 <span class="ko">Round()</span> 的九宫格切片，不是颜色</h2>
+
+<table>
+  <tr><th>量</th><th>值</th></tr>
+  <tr><td>面板宽</td><td>392 px</td></tr>
+  <tr><td>卡片内宽（−28）</td><td>364 px</td></tr>
+  <tr><td>分段控件宽（再 −24）</td><td>340 px</td></tr>
+  <tr><td>每格宽</td><td><span class="ko">340 / 3 = 113.333 px</span></td></tr>
+  <tr><td>格边界落点</td><td><span class="ko">113.333 / 226.667</span> —— 都不是整数像素</td></tr>
+</table>
+
+<p>
+  <code>MinDraw.Round()</code> 把圆角块拆成 9 块贴图来画（TL/T/TR + L/C/R + BL/B/BR）。
+  每块的左右边界落在上面那两个小数点上，采样到屏幕像素格时相邻块之间各让出约 1 px，
+  露出底下的轨道色 —— 这就是你两次看到的「选中有边框竖线」。
+  上一次我只改了颜色和内缩，根本没动绘制方式，所以没修好。
+</p>
+
+<p>
+  <b>这次的改法</b>：中间格不需要圆角，直接用一次实心 <code>Rect()</code> 画（单次 DrawTexture，没有切片缝）；
+  首/末格先 <code>Round()</code> 出外侧圆角，再用实心矩形盖住内侧那半，把缝压掉。
+  坐标统一先过 <code>Snap()</code>：左上 floor、右下 ceil，保证相邻格严丝合缝。
+</p>
+
+<div class="row">
+  <div>
+    <div class="box"><div class="track">
+      <div class="cell">普通</div><div class="cell on">冲击</div><div class="cell">吸血</div>
+    </div></div>
+    <div class="tag">中间格选中：实心矩形，左右无缝</div>
+  </div>
+  <div>
+    <div class="box"><div class="track">
+      <div class="cell on first">普通</div><div class="cell">冲击</div><div class="cell">吸血</div>
+    </div></div>
+    <div class="tag">首格选中：外侧圆角 + 内侧盖满</div>
+  </div>
+  <div>
+    <div class="box"><div class="track">
+      <div class="cell">普通</div><div class="cell">冲击</div><div class="cell on" style="border-radius:0 9px 9px 0">吸血</div>
+    </div></div>
+    <div class="tag">末格选中：右外圆角保留</div>
+  </div>
+</div>
+
+<p style="margin-top:20px;color:#8b8b93">
+  1 px 的缝在 1:1 缩放下几乎不可见，所以这里只能给几何账与三种选中形态；
+  实际效果请在游戏里看 —— 玩家 → 弹药 → 三档各点一次。
+  同一套控件也用在主页签、五个子页签、行内 ×0–×3 上，这次一起生效。
+</p>
+</body>
+</html>

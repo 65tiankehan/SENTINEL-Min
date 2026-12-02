@@ -766,3 +766,15 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 - 尊重设置页的「音效」总开关：`MinAudio.Play` 在 `_enabled == false` 时直接返回。
 - 产物（0.1.20 重打）：`SENTINEL.Min.dll` 238,592 B / `51A16929`；`payload.zip` 164,430 B / `00F79254`；`SENTINEL-MIN-Setup.exe` 3,533,824 B / `7BCA2ACF`；`SENTINEL-MIN-Setup.zip` 1,573,897 B / `E8423E66`。
 - 验证教训：成员名在 .NET 元数据的 **UTF-8** 字符串堆里，用户字符串字面量才是 UTF-16；用 UTF-16 扫 dll 查方法名会假阴性（本次 `MakeImpact`/`Drain` 一度判成 MISSING）。
+### 0.1.20 补丁二：竖线仍未修好 —— 真因是 `Round()` 的九宫格切片
+- 反馈：用户装 0.1.20 后发来截图，选中格左右仍有竖线。
+- 复核：第一次只改了「半透明叠加 + 2px 内缩」，方向不对。实测几何：面板 392 px → 卡片内宽 364 → 分段宽 340 → **每格 340/3 = 113.333 px**，格边界落在 113.333 / 226.667，都不是整数像素。
+- 真因：`MinDraw.Round()` 用 9 块贴图拼圆角（TL/T/TR + L/C/R + BL/B/BR），每块边界落在半像素上，采样时相邻块各让出 ≈1 px，露出轨道底色 ⇒ 视觉上就是选中块左右各一条竖线。与颜色、内缩无关。
+- 改法：新增 `MinDraw.FillCell(Rect cell, int index, int count, float radius)`——
+  - 中间格：一次实心 `Rect()`（单次 DrawTexture，无切片缝）；
+  - 首/末格：先 `Round()` 出外侧圆角，再用实心矩形盖住内侧 `radius-1` 起的部分，压掉缝；
+  - 全部坐标先过新 `MinDraw.Snap(Rect)`（左上 `Mathf.Floor`、右下 `Mathf.Ceil`），相邻格严丝合缝。
+  `Segment`（9f）与 `Pill`（7f）都改调 `FillCell`，一套控件全覆盖。
+- 几何账与三种选中形态：`docs\design\segment-fix-2.html` → `segment-fix-2.png`（1 px 缝在 1:1 缩放几乎不可见，所以稿子里只给数字与形态，实际以游戏内为准）。
+- 产物（0.1.20 第三次重打）：`SENTINEL.Min.dll` 238,592 B / `C5755A38`；`payload.zip` 164,603 B / `BB608E1D`；`SENTINEL-MIN-Setup.exe` 3,533,824 B / `4404FE4E`；`SENTINEL-MIN-Setup.zip` 1,574,141 B / `92D4E90E`。
+- 教训：改视觉问题要先确认「绘制方式」再改参数；`Round()`/`Outlined()` 这类九宫格在非整数尺寸下必然出缝，凡是要「无缝相邻」的地方都该用单次 `Rect`。

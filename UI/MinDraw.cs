@@ -236,20 +236,51 @@ namespace SentinelMin.UI
                     selected = i;
                 }
 
-                if (on)
-                {
-                    // 首尾贴住轨道圆角，中间平齐：只给外侧两条边留圆角，内侧画成直角
-                    float radius = 9f;
-                    Round(cell, MinTheme.FillSelected, radius);
-                    if (i > 0) Round(new Rect(cell.x, cell.y, radius, cell.height), MinTheme.FillSelected, 0f);
-                    if (i < count - 1) Round(new Rect(cell.xMax - radius, cell.y, radius, cell.height), MinTheme.FillSelected, 0f);
-                }
+                if (on) FillCell(cell, i, count, 9f);
 
                 Text(labelRect, labels[i], fontSize,
                     on ? MinTheme.LabelPrimary : MinTheme.LabelSecondary, TextAnchor.MiddleCenter,
                     on ? FontStyle.Bold : FontStyle.Normal);
             }
             return selected;
+        }
+
+        /// <summary>
+        /// 画分段控件的「选中块」。
+        ///
+        /// 为什么中间格不用 Round()：Round 是 9 宫格切片绘制，在非整数宽度下相邻切片之间
+        /// 会漏 1px 底下的轨道色 —— 看着就是选中块左右各镶了一道竖线（用户两次反馈的就是它）。
+        /// 中间格本来就不需要圆角，用一次实心 Rect 最干净。
+        /// 首尾格需要外侧圆角：先 Round 成形，再用实心矩形盖住内侧，把切片缝压掉。
+        /// </summary>
+        private static void FillCell(Rect cell, int index, int count, float radius)
+        {
+            bool first = index == 0;
+            bool last = index == count - 1;
+
+            if (!first && !last)
+            {
+                Rect(Snap(cell), MinTheme.FillSelected);
+                return;
+            }
+
+            Round(cell, MinTheme.FillSelected, radius);
+            if (first && last) return;
+
+            Rect inner = first
+                ? new Rect(cell.x + radius - 1f, cell.y, cell.width - radius + 1f, cell.height)
+                : new Rect(cell.x, cell.y, cell.width - radius + 1f, cell.height);
+            Rect(Snap(inner), MinTheme.FillSelected);
+        }
+
+        /// <summary>向外取整到像素，避免非整数坐标在相邻格之间漏 1px。</summary>
+        private static Rect Snap(Rect rect)
+        {
+            float x0 = Mathf.Floor(rect.x);
+            float y0 = Mathf.Floor(rect.y);
+            float x1 = Mathf.Ceil(rect.x + rect.width);
+            float y1 = Mathf.Ceil(rect.y + rect.height);
+            return new Rect(x0, y0, x1 - x0, y1 - y0);
         }
 
         /// <summary>小号分段（贴在行尾，例如队伍人数 / 强化档位）。返回新选中下标。</summary>
@@ -270,13 +301,7 @@ namespace SentinelMin.UI
                     HitSomething = true;
                     selected = i;
                 }
-                if (on)
-                {
-                    // 同 Segment：单元格铺满、不内缩，避免透出轨道出现「竖线边框」
-                    Round(cell, MinTheme.FillSelected, 7f);
-                    if (i > 0) Round(new Rect(cell.x, cell.y, 7f, cell.height), MinTheme.FillSelected, 0f);
-                    if (i < count - 1) Round(new Rect(cell.xMax - 7f, cell.y, 7f, cell.height), MinTheme.FillSelected, 0f);
-                }
+                if (on) FillCell(cell, i, count, 7f);
                 Text(new Rect(cell.x + 2f, cell.y, cell.width - 4f, cell.height), labels[i], 11,
                     on ? MinTheme.LabelPrimary : MinTheme.LabelSecondary, TextAnchor.MiddleCenter);
                 x += w;
