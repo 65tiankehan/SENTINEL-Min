@@ -1120,6 +1120,17 @@ namespace SentinelMin.UI
             }
         }
 
+        /// <summary>每档一个音色：普通轻点、冲击低频「咚」、吸血上滑「吸」。</summary>
+        private static MinSound BulletModeSound(int mode)
+        {
+            switch (mode)
+            {
+                case 1: return MinSound.Shock;
+                case 2: return MinSound.Drain;
+                default: return MinSound.Toggle;
+            }
+        }
+
         /// <summary>
         /// 子弹模式卡（只在「玩家 → 弹药」子页签出现）。
         /// 位置放在弹药列表上方：这一档只影响打出去的子弹，和弹药同屏最省一次跳转。
@@ -1145,6 +1156,7 @@ namespace SentinelMin.UI
             {
                 _settings.BulletMode = picked;
                 Features.BulletEffectRuntime.SyncFromSettings(picked); // 立刻生效，不用等下一帧
+                MinAudio.Play(BulletModeSound(picked));                // 每档一个音色，听声就知道切到哪
             }
 
             MinDraw.Text(new Rect(x + 14f, y + 63f, width - 28f, 18f),

@@ -12,7 +12,13 @@ namespace SentinelMin.UI
         Tab = 2,
         Primary = 3,
         Close = 4,
-        Error = 5
+        Error = 5,
+
+        /// <summary>冲击弹：一声低频「咚」，带一点噪声尾巴，听感是重物砸地。</summary>
+        Shock = 6,
+
+        /// <summary>吸血弹：上滑音（760→1750 Hz），像“吸进来”一下。</summary>
+        Drain = 7
     }
 
     /// <summary>
@@ -52,6 +58,10 @@ namespace SentinelMin.UI
                 Pcm[MinSound.Primary] = MakeTone(980f, 0.085f, 0.0030f, 13f, 0.40f);
                 Pcm[MinSound.Close] = MakeTone(720f, 0.090f, 0.0030f, 12f, 0.36f);
                 Pcm[MinSound.Error] = MakeTone(260f, 0.130f, 0.0040f, 9f, 0.30f);
+                // 冲击：低频 + 极短噪声爆点，0.16 s 收干净
+                Pcm[MinSound.Shock] = MakeImpact(150f, 0.160f, 0.45f, 1.9f);
+                // 吸血：上行滑音，0.13 s
+                Pcm[MinSound.Drain] = MakeSweep(760f, 1750f, 0.130f, 3.2f, 0.40f);
                 _initialized = true;
                 Log("[MinAudio] 合成完成 " + Pcm.Count + " 个音");
             }
@@ -158,6 +168,66 @@ namespace SentinelMin.UI
                 float harmonic = Mathf.Sin(2f * Mathf.PI * frequency * 2f * t) * envelope * 0.32f;
 
                 data[i] = (fundamental + harmonic) * envelope * gain;
+            }
+
+            return data;
+        }
+
+        /// <summary>
+        /// 冲击音：一条低频正弦 + 指数下滑的「咚」，再叠一小段确定性噪声当爆点。
+        /// 噪声用固定种子，保证每次播放一致（不是随机噼啪声）。
+        /// </summary>
+        private static float[] MakeImpact(float frequency, float seconds, float gain, float decayPower)
+        {
+            int samples = Mathf.Max(8, Mathf.RoundToInt(SampleRate * seconds));
+            var data = new float[samples];
+            uint seed = 0x9E3779B9u;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float progress = i / (float)samples;
+
+                float attack = Mathf.Clamp01(t / 0.0012f);
+                float envelope = attack * Mathf.Exp(-decayPower * progress);
+
+                // 下滑：150 Hz → 约 90 Hz，才有「闷」的重量感
+                float f = frequency * Mathf.Lerp(1f, 0.6f, progress);
+                float body = Mathf.Sin(2f * Mathf.PI * f * t);
+                float sub = Mathf.Sin(2f * Mathf.PI * f * 0.5f * t) * 0.45f;
+
+                // 确定性白噪声，只在头 20% 存在
+                seed = seed * 1664525u + 1013904223u;
+                float noise = ((seed >> 9) / 8388608f - 1f) * Mathf.Exp(-18f * progress);
+
+                data[i] = (body + sub + noise * 0.5f) * envelope * gain;
+            }
+
+            return data;
+        }
+
+        /// <summary>
+        /// 滑音：频率从 from 线性升到 to。用于「吸血」这种有方向感的档位。
+        /// </summary>
+        private static float[] MakeSweep(float from, float to, float seconds, float decayPower, float gain)
+        {
+            int samples = Mathf.Max(8, Mathf.RoundToInt(SampleRate * seconds));
+            var data = new float[samples];
+            double phase = 0.0;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float progress = i / (float)samples;
+                float attack = Mathf.Clamp01(progress / 0.08f);
+                // 尾音更早收，避免上滑音听成「警报」
+                float envelope = attack * Mathf.Exp(-decayPower * progress);
+
+                double f = from + (to - from) * Mathf.SmoothStep(0f, 1f, progress);
+                phase += 2.0 * Math.PI * f / SampleRate;
+
+                float voice = (float)Math.Sin(phase);
+                float shine = (float)Math.Sin(phase * 2.0) * 0.22f;
+                data[i] = (voice + shine) * envelope * gain;
             }
 
             return data;

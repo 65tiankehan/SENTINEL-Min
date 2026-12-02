@@ -757,3 +757,12 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 - 对照图：`docs\design\segment-fix.html` → `segment-fix.png`（旧/新/首末格三种状态并排）。
 - 影响面：主页签、子页签、子弹模式三档、行内 ×0–×3 全部走同一套控件，这次一起变干净。
 - 重新打包后产物：`SENTINEL.Min.dll` 237,568 B / `48D5F652`；`payload.zip` 163,716 B / `5DF828F7`；`SENTINEL-MIN-Setup.exe` 3,532,800 B / `079EC36A`；`SENTINEL-MIN-Setup.zip` 1,572,952 B / `4A19F006`。
+### 0.1.20 补丁：子弹模式三档加音效
+- 需求：用户反馈「子弹模式的选项没有音效」。
+- 做法：`UI\MinAudio.cs` 的 `MinSound` 增两档专音，均为运行时合成、不引音频文件——
+  - `Shock = 6`：`MakeImpact(150Hz, 0.16s, gain 0.45, decay 1.9)`，低频正弦按 1→0.6 下滑 + 半个八度次低频 + 头 20% 确定性噪声（固定种子 `0x9E3779B9`，每次一致），听感是一声闷「咚」。
+  - `Drain = 7`：`MakeSweep(760→1750Hz, 0.13s, decay 3.2, gain 0.40)`，相位累加的线性上滑 + 二次谐波 0.22，听感是「吸」一下。
+- 接线：`UI\MinPanel.cs` 新增 `private static MinSound BulletModeSound(int mode)`（0→`Toggle`、1→`Shock`、2→`Drain`）；`DrawBulletMode` 里档位变化时在 `SyncFromSettings` 之后 `MinAudio.Play(BulletModeSound(picked))`，只在**真的换了档**才响，不动滑块不响。
+- 尊重设置页的「音效」总开关：`MinAudio.Play` 在 `_enabled == false` 时直接返回。
+- 产物（0.1.20 重打）：`SENTINEL.Min.dll` 238,592 B / `51A16929`；`payload.zip` 164,430 B / `00F79254`；`SENTINEL-MIN-Setup.exe` 3,533,824 B / `7BCA2ACF`；`SENTINEL-MIN-Setup.zip` 1,573,897 B / `E8423E66`。
+- 验证教训：成员名在 .NET 元数据的 **UTF-8** 字符串堆里，用户字符串字面量才是 UTF-16；用 UTF-16 扫 dll 查方法名会假阴性（本次 `MakeImpact`/`Drain` 一度判成 MISSING）。
