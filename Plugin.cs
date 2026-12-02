@@ -85,6 +85,7 @@ namespace SentinelMin
             // 顺便清掉过期的弹道登记项。
             Features.BulletEffectRuntime.SyncFromSettings(Core.MinSettings.Current.BulletMode);
             Features.BulletEffectRuntime.Tick();
+            Features.BulletEffectRuntime.LogStatsIfDue(); // 诊断：每 10 秒一行 [MIN][子弹]
 
             if (Input.GetKeyDown(_toggleKey.Value))
             {

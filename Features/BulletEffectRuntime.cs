@@ -71,6 +71,45 @@ namespace SentinelMin.Features
 
         public static int TrackedShots => Shots.Count;
 
+        // ── 计数（诊断用）─────────────────────────────────────
+        // BepInEx 的磁盘日志可能只收 Warning 以上（本机就是 Fatal/Error/Warning），
+        // 所以这套统计**故意走 Warning**：每 10 秒一行，能一眼看出卡在哪一步。
+        private static float _nextStatsAt;
+        private static int _nTrack, _nParent, _nNoLocal, _nProfileMiss, _nTrackOk;
+        private static int _nPrep, _nPrepWorth, _nShock, _nVamp, _nVampSkip;
+        private static int _nExcept;
+        private static string _sampleShotPid = "?", _sampleLocalPid = "?";
+
+        private static string Short(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "''";
+            return id.Length <= 8 ? id : id.Substring(0, 8);
+        }
+
+        /// <summary>每 10 秒一行统计（只在非普通档时打）。由 Plugin.Update 调用。</summary>
+        internal static void LogStatsIfDue()
+        {
+            if (Mode == BulletMode.Normal) return;
+            float now = Time.unscaledTime;
+            if (now < _nextStatsAt) return;
+            _nextStatsAt = now + 10f;
+
+            string line = "[MIN][子弹] mode=" + Mode +
+                          " track=" + _nTrack + "(parent " + _nParent + ", noLocal " + _nNoLocal +
+                          ", pidMiss " + _nProfileMiss + ", ok " + _nTrackOk + ")" +
+                          " prep=" + _nPrep + "(worth " + _nPrepWorth + ")" +
+                          " shock=" + _nShock + " vamp=" + _nVamp + "(skip " + _nVampSkip + ")" +
+                          " ex=" + _nExcept +
+                          " shotPid=" + _sampleShotPid + " localPid=" + _sampleLocalPid +
+                          " tracked=" + Shots.Count;
+
+            SentinelMinPlugin.Log?.LogWarning(line);
+
+            _nTrack = _nParent = _nNoLocal = _nProfileMiss = _nTrackOk = 0;
+            _nPrep = _nPrepWorth = _nShock = _nVamp = _nVampSkip = 0;
+            _nExcept = 0;
+        }
+
         /// <summary>每帧同步设置里的档位（面板改了立刻生效，不需要重进图）。</summary>
         internal static void SyncFromSettings(int mode)
         {
@@ -118,9 +157,10 @@ namespace SentinelMin.Features
         internal static void TrackShot(Shot shot)
         {
             if (shot == null || Mode == BulletMode.Normal) return;
+            _nTrack++;
 
             Shots.Remove(shot); // 池化复用：先清掉这一发对象上的旧记录
-            if (shot.Parent != null) return;
+            if (shot.Parent != null) { _nParent++; return; }
 
             // 只登记「自己扣的扳机」：抢别人的子弹会让敌人的枪触发我们的冲击波 / 吸血。
             // 自己是谁要现取：TrackShot 可能早于 GetRelation 的第一次调用。
@@ -131,11 +171,14 @@ namespace SentinelMin.Features
                 localId = local != null ? local.ProfileId : string.Empty;
                 _localProfileId = localId ?? string.Empty;
             }
-            if (string.IsNullOrEmpty(localId)) return;
+            if (_sampleLocalPid == "?") _sampleLocalPid = Short(localId);
+            if (string.IsNullOrEmpty(localId)) { _nNoLocal++; return; }
 
             string profileId = shot.PlayerProfileID;
-            if (string.IsNullOrEmpty(profileId) || profileId != localId) return;
+            if (_sampleShotPid == "?") _sampleShotPid = Short(profileId);
+            if (string.IsNullOrEmpty(profileId) || profileId != localId) { _nProfileMiss++; return; }
 
+            _nTrackOk++;
             _nextShotId++;
             Shots[shot] = new ShotRecord
             {
@@ -153,6 +196,7 @@ namespace SentinelMin.Features
 
             ShotRecord record;
             if (!Shots.TryGetValue(shot, out record)) return null;
+            _nPrep++;
 
             bool hasPhysicalImpact = shot.HitCollider != null || shot.HittedBallisticCollider != null;
             bool isTerminal = shot.IsFlyingOutOfTime || shot.IsShotFinished ||
@@ -169,6 +213,7 @@ namespace SentinelMin.Features
                 ? hasPhysicalImpact || isTerminal
                 : target != null || isTerminal;
             if (!worthImpacting) return null;
+            _nPrepWorth++;
 
             Shots.Remove(shot);
 
@@ -200,32 +245,36 @@ namespace SentinelMin.Features
                 switch (state.Mode)
                 {
                     case BulletMode.Shockwave:
+                        _nShock++;
                         ShockwaveService.Apply(state.Point, ShockwaveRadius, state.Weapon, state.SourceProfileId);
                         break;
                     case BulletMode.Vampiric:
+                        _nVamp++;
                         ApplyVampiric(state);
                         break;
                 }
             }
             catch (Exception ex)
             {
+                _nExcept++;
                 WarnOnce("impact:" + state.Mode, "[" + state.Mode + "] " + ex.GetType().Name + ": " + ex.Message);
             }
         }
 
         private static void ApplyVampiric(ImpactState state)
         {
-            if (state.Target == null || !state.TargetWasAlive) return;
+            if (state.Target == null || !state.TargetWasAlive) { _nVampSkip++; return; }
 
             float healthAfter;
             if (state.HasHealthSnapshot && TryGetCommonHealth(state.Target, out healthAfter) &&
                 healthAfter >= state.HealthBefore - 0.01f)
             {
+                _nVampSkip++;
                 return; // 这一击没造成实际伤害（打在甲上被挡、或已死），不回血
             }
 
             Player local = Core.MinGameState.LocalPlayer;
-            if (local == null) return;
+            if (local == null) { _nVampSkip++; return; }
 
             VampiricHealService.Heal(local, VampiricHealCapPerHit);
         }

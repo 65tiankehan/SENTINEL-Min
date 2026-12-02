@@ -778,3 +778,35 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 - 几何账与三种选中形态：`docs\design\segment-fix-2.html` → `segment-fix-2.png`（1 px 缝在 1:1 缩放几乎不可见，所以稿子里只给数字与形态，实际以游戏内为准）。
 - 产物（0.1.20 第三次重打）：`SENTINEL.Min.dll` 238,592 B / `C5755A38`；`payload.zip` 164,603 B / `BB608E1D`；`SENTINEL-MIN-Setup.exe` 3,533,824 B / `4404FE4E`；`SENTINEL-MIN-Setup.zip` 1,574,141 B / `92D4E90E`。
 - 教训：改视觉问题要先确认「绘制方式」再改参数；`Round()`/`Outlined()` 这类九宫格在非整数尺寸下必然出缝，凡是要「无缝相邻」的地方都该用单次 `Rect`。
+## 0.1.21（2026-12-02）· 子弹模式不生效：先修「看不见」，再加计数
+
+### 现象与第一手证据
+- 用户装 0.1.20 后反馈「子弹模式不起作用」。
+- 查 `E:\EFT\BepInEx\LogOutput.log`：全文 **29 行、全是 Warning**，没有任何 `[MIN] bullet-effect patches=…` 这类 Info 行。
+- 根因（观测层）：`E:\EFT\BepInEx\config\BepInEx.cfg:99` 仍是 2026-11-23 做「日志量假设」实验时压下去的 `LogLevels = Fatal, Error, Warning`，**实验结束后一直没还原** ⇒ 所有 `LogInfo` 诊断（补丁安装结果、音效首播、坐标系自检、子弹链路）从来没进过文件。
+- 已还原为 `Fatal, Error, Warning, Message, Info`（第 75 行 Console 段本来就含 Info，替换时被误改成重复项，已修回单份）。
+
+### 本轮代码改动（`Features\BulletEffectRuntime.cs`）
+- 新增 10 秒一次的统计行（**走 Warning，绕开日志级别**）：
+  `[MIN][子弹] mode=… track=N(parent n, noLocal n, pidMiss n, ok n) prep=N(worth n) shock=n vamp=n(skip n) ex=n shotPid=xxxxxxxx localPid=xxxxxxxx tracked=n`
+  —— 一次就能判定卡在「没登记 / 登记了没判定 / 判定了没生效」哪一步。
+- `TrackShot`：加 `_nTrack/_nParent/_nNoLocal/_nProfileMiss/_nTrackOk`，并记录首个样本 `shot.PlayerProfileID` 与本地 `ProfileId` 前 8 位（profile 比对是最可疑的一环）。
+- `PrepareImpact`：加 `_nPrep/_nPrepWorth`；`CompleteImpact`：加 `_nShock/_nVamp/_nExcept`；`ApplyVampiric` 三个早退分支计入 `_nVampSkip`。
+- `Plugin.Update` 里挂 `Features.BulletEffectRuntime.LogStatsIfDue();`。
+- 版本 0.1.21（`Shared\BuildInfo.cs`、`tauri.conf.json`、`Cargo.toml`、`ui\index.html`）。
+
+### 产物
+- `SENTINEL.Min.dll` 240,128 B / `89E3B00E`（已直接覆盖到 `E:\EFT\BepInEx\plugins\SENTINEL.Min\`，游戏当时未运行）
+- `payload.zip` 165,382 B / `DAA88DF6`
+- `SENTINEL-MIN-Setup.exe` 3,534,336 B / `8F700C5A`
+
+### 下一步（等真机数据）
+进图 → 玩家 → 弹药 → 选冲击 → 打几枪 → 看 `LogOutput.log` 里的 `[MIN][子弹]`：
+- `track=0` ⇒ `CreateShot` 补丁没命中（挂点问题）；
+- `track>0 但 pidMiss=track` ⇒ profile id 比对挡掉了（`shotPid` 与 `localPid` 会直接给出答案）；
+- `prep=0` 但 `ok>0` ⇒ 命中没走到 `ShotDelegate`；
+- `prep>0 worth=0` ⇒ `HitCollider` / `BulletState` 判定太严；
+- `shock>0` 但仍没有推人 ⇒ 效果层（`ShockwaveService` 的敌人筛选 / 距离）问题。
+
+### 教训
+`[System.IO.File]` 只认绝对路径，`cd` 对 .NET API 无效 —— 这条之前记过，这次又踩了一次，导致第一次提交少了文档。
