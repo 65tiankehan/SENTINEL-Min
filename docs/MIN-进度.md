@@ -810,3 +810,38 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 
 ### 教训
 `[System.IO.File]` 只认绝对路径，`cd` 对 .NET API 无效 —— 这条之前记过，这次又踩了一次，导致第一次提交少了文档。
+## 0.1.22（2026-12-02）· 冲击波「调用了但没效果」：先把观测补到目标数
+
+### 0.1.21 真机日志给出的结论（`E:\EFT\BepInEx\LogOutput.log`，887 行）
+补丁与链路**都是通的**，之前「看不见」纯属日志级别被我关掉：
+
+```
+[MIN] bullet-effect patches=3 (CreateShot, GameWorld.ShotDelegate, ClientGameWorld.ShotDelegate)
+[MIN][子弹] mode=Shockwave track=14(parent 0, noLocal 0, pidMiss 0, ok 14) prep=14(worth 14) shock=14 …
+[MIN][子弹] mode=Shockwave track=11(parent 0, noLocal 0, pidMiss 4, ok 7)  prep=6(worth 6)  shock=6  …
+[MIN][子弹] mode=Shockwave track=18(parent 0, noLocal 0, pidMiss 7, ok 11) prep=12(worth 12) shock=12 …
+```
+- `track>0` ⇒ `BallisticsCalculator.CreateShot` 命中；`ok>0` ⇒ 我方弹丸被正确识别（`shotPid` 与 `localPid` 都是 `6af696c6`）；`prep=worth` ⇒ `ShotDelegate` 也命中；`shock=6~14` ⇒ `ShockwaveService.Apply` 真被调用了。
+- `pidMiss`（4/11、7/18）是霰弹/破片那些 `PlayerProfileID` 为空的弹丸，主弹不受影响。
+- ⇒ 卡点不在挂点、不在登记、不在判定，而在**效果层内部**（找目标 / 视线 / 伤害落地）。而上一版只统计「调用次数」，看不出「推到了几个人」——这是我自己的观测缺口。
+
+### 本轮改动
+1. `Features\ShockwaveService.cs`：加 `LastColliders / LastPlayers / LastEnemies / LastAffected` 四段诊断；`CollectEnemies` 里逐段计数（碰撞体 → 含玩家的 → 关系判定为敌人的 → 过视线判定的）。
+2. **修一个真实隐患**：`IsOccluded` 的射线原来从 `origin`（就是刚命中的那个点，贴在墙面/敌人身上）出发，射线会立刻打回这面墙 ⇒ 整片目标全被判定「被墙挡住」。现在起点沿方向前移 6 cm（`start = origin + unit * 0.06f`），长度同步减 6 cm。
+3. `Features\BulletEffectRuntime.cs`：新增 `_nShockHit` 与 `col/ply/ene` 快照，日志行变成
+   `shock=N(hit X, col Y, ply Z, ene W)`。
+4. 版本 0.1.22。
+
+### 产物（0.1.22）
+- `SENTINEL.Min.dll` 241,152 B / `53246C36`（已覆盖到 `E:\EFT\BepInEx\plugins\SENTINEL.Min\`）
+- `payload.zip` 165,974 B / `B1A68C04`
+- `SENTINEL-MIN-Setup.exe` 3,535,360 B / `0C302491`；zip 1,575,834 B / `7F90BE5B`
+
+### 下一轮判读表
+| 看到的 | 结论 |
+|---|---|
+| `col` 很小（<3） | 命中点附近真的没有碰撞体（打在空中/远处） |
+| `col` 大、`ply=0` | 半径内没有 `BodyPartCollider`（打得离人太远） |
+| `ply>0`、`ene=0` | 关系判定把敌人当成了自己人（要查 `GetRelation`） |
+| `ene>0`、`hit=0` | 视线判定仍在误杀（继续放宽/或直接对 2 m 内免检） |
+| `hit>0` 却无感 | 伤害被护甲吃（blunt、穿透 0）或 `ApplyHit` 被游戏丢弃 |

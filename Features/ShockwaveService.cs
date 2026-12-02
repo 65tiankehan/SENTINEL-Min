@@ -32,6 +32,12 @@ namespace SentinelMin.Features
         private static readonly List<BodyPartCollider> Targets = new List<BodyPartCollider>(8);
         private static readonly List<float> TargetDistanceSqr = new List<float>(8);
 
+        // ── 诊断（只为定位「为什么没效果」，不影响逻辑）──────────────
+        internal static int LastColliders { get; private set; }
+        internal static int LastPlayers { get; private set; }
+        internal static int LastEnemies { get; private set; }
+        internal static int LastAffected { get; private set; }
+
         /// <summary>施加一次冲击波，返回被影响到的敌人数（日志/自检用）。</summary>
         internal static int Apply(Vector3 origin, float radius, Item weapon, string sourceId)
         {
@@ -55,6 +61,7 @@ namespace SentinelMin.Features
                     "冲击弹部分目标失败 affected=" + affected + " failed=" + failed);
             }
 
+            LastAffected = affected;
             return affected;
         }
 
@@ -67,8 +74,12 @@ namespace SentinelMin.Features
             Targets.Clear();
             TargetDistanceSqr.Clear();
             Seen.Clear();
+            LastColliders = LastPlayers = LastEnemies = LastAffected = 0;
 
             int count = Physics.OverlapSphereNonAlloc(origin, radius, Hits, ~0, QueryTriggerInteraction.Ignore);
+            LastColliders = count;
+            LastPlayers = 0;
+            LastEnemies = 0;
             for (int i = 0; i < count; i++)
             {
                 var collider = Hits[i];
@@ -77,9 +88,11 @@ namespace SentinelMin.Features
                 var bodyPart = collider.GetComponentInParent<BodyPartCollider>();
                 if (bodyPart == null || !(bodyPart.Player is Player player)) continue;
                 if (!Seen.Add(player)) continue;
+                LastPlayers++;
 
                 if (BulletEffectRuntime.GetRelation(player) != BulletEffectRuntime.TargetRelation.Enemy) continue;
                 if (!IsAlive(player)) continue;
+                LastEnemies++;
                 if (IsOccluded(origin, bodyPart.Center, player)) continue;
 
                 Targets.Add(bodyPart);
@@ -224,8 +237,10 @@ namespace SentinelMin.Features
             float distance = direction.magnitude;
             if (distance <= 0.05f) return false;
 
+            Vector3 unit = direction / distance;
+            Vector3 start = origin + unit * 0.06f;   // 命中点就在墙面上：不挪开会立刻打回这面墙，整片目标都被判成「被挡」
             RaycastHit hit;
-            if (!Physics.Raycast(origin, direction / distance, out hit, distance - 0.05f, ~0, QueryTriggerInteraction.Ignore))
+            if (!Physics.Raycast(start, unit, out hit, Mathf.Max(0.01f, distance - 0.06f), ~0, QueryTriggerInteraction.Ignore))
             {
                 return false;
             }

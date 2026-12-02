@@ -78,6 +78,8 @@ namespace SentinelMin.Features
         private static int _nTrack, _nParent, _nNoLocal, _nProfileMiss, _nTrackOk;
         private static int _nPrep, _nPrepWorth, _nShock, _nVamp, _nVampSkip;
         private static int _nExcept;
+        private static int _nShockHit;                            // 冲击波实际影响的敌人数
+        private static int _nShockCol, _nShockPly, _nShockEne;    // 最近一次：碰撞体/玩家/敌人 三段
         private static string _sampleShotPid = "?", _sampleLocalPid = "?";
 
         private static string Short(string id)
@@ -98,7 +100,7 @@ namespace SentinelMin.Features
                           " track=" + _nTrack + "(parent " + _nParent + ", noLocal " + _nNoLocal +
                           ", pidMiss " + _nProfileMiss + ", ok " + _nTrackOk + ")" +
                           " prep=" + _nPrep + "(worth " + _nPrepWorth + ")" +
-                          " shock=" + _nShock + " vamp=" + _nVamp + "(skip " + _nVampSkip + ")" +
+                          " shock=" + _nShock + "(hit " + _nShockHit + ", col " + _nShockCol + " ply " + _nShockPly + " ene " + _nShockEne + ")" + " vamp=" + _nVamp + "(skip " + _nVampSkip + ")" +
                           " ex=" + _nExcept +
                           " shotPid=" + _sampleShotPid + " localPid=" + _sampleLocalPid +
                           " tracked=" + Shots.Count;
@@ -107,6 +109,7 @@ namespace SentinelMin.Features
 
             _nTrack = _nParent = _nNoLocal = _nProfileMiss = _nTrackOk = 0;
             _nPrep = _nPrepWorth = _nShock = _nVamp = _nVampSkip = 0;
+            _nShockHit = _nShockCol = _nShockPly = _nShockEne = 0;
             _nExcept = 0;
         }
 
@@ -246,7 +249,13 @@ namespace SentinelMin.Features
                 {
                     case BulletMode.Shockwave:
                         _nShock++;
-                        ShockwaveService.Apply(state.Point, ShockwaveRadius, state.Weapon, state.SourceProfileId);
+                        {
+                            int hit = ShockwaveService.Apply(state.Point, ShockwaveRadius, state.Weapon, state.SourceProfileId);
+                            _nShockHit += hit;
+                            _nShockCol = ShockwaveService.LastColliders;
+                            _nShockPly = ShockwaveService.LastPlayers;
+                            _nShockEne = ShockwaveService.LastEnemies;
+                        }
                         break;
                     case BulletMode.Vampiric:
                         _nVamp++;
