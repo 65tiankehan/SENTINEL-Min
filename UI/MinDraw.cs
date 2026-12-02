@@ -223,18 +223,29 @@ namespace SentinelMin.UI
 
             for (int i = 0; i < count; i++)
             {
-                var itemRect = new Rect(rect.x + itemW * i + 2f, rect.y + 3f, itemW - 4f, rect.height - 6f);
+                // 选中块与单元格**同宽同高、不留缝**：之前留 2px 内缩，
+                // 轨道色从缝里透出来，看着就像选中的方块右边多了一条竖线。
+                var cell = new Rect(rect.x + itemW * i, rect.y + 2f, itemW, rect.height - 4f);
+                var labelRect = new Rect(cell.x + 3f, cell.y, cell.width - 6f, cell.height);
                 bool on = i == selected;
 
-                if (Event.current.type == EventType.MouseDown && itemRect.Contains(Mouse))
+                if (Event.current.type == EventType.MouseDown && cell.Contains(Mouse))
                 {
                     Event.current.Use();
                     HitSomething = true;
                     selected = i;
                 }
 
-                if (on) Round(itemRect, MinTheme.FillPrimary, 9f);
-                Text(itemRect, labels[i], fontSize,
+                if (on)
+                {
+                    // 首尾贴住轨道圆角，中间平齐：只给外侧两条边留圆角，内侧画成直角
+                    float radius = 9f;
+                    Round(cell, MinTheme.FillSelected, radius);
+                    if (i > 0) Round(new Rect(cell.x, cell.y, radius, cell.height), MinTheme.FillSelected, 0f);
+                    if (i < count - 1) Round(new Rect(cell.xMax - radius, cell.y, radius, cell.height), MinTheme.FillSelected, 0f);
+                }
+
+                Text(labelRect, labels[i], fontSize,
                     on ? MinTheme.LabelPrimary : MinTheme.LabelSecondary, TextAnchor.MiddleCenter,
                     on ? FontStyle.Bold : FontStyle.Normal);
             }
@@ -251,17 +262,23 @@ namespace SentinelMin.UI
             for (int i = 0; i < count; i++)
             {
                 float w = rect.width / count;
-                var itemRect = new Rect(x + 1f, rect.y + 2f, w - 2f, rect.height - 4f);
+                var cell = new Rect(x, rect.y + 2f, w, rect.height - 4f);
                 bool on = i == selected;
-                if (Event.current.type == EventType.MouseDown && itemRect.Contains(Mouse))
+                if (Event.current.type == EventType.MouseDown && cell.Contains(Mouse))
                 {
                     Event.current.Use();
                     HitSomething = true;
                     selected = i;
                 }
-                if (on) Round(itemRect, MinTheme.FillPrimary, 7f);
-                Text(itemRect, labels[i], 11, on ? MinTheme.LabelPrimary : MinTheme.LabelSecondary,
-                    TextAnchor.MiddleCenter);
+                if (on)
+                {
+                    // 同 Segment：单元格铺满、不内缩，避免透出轨道出现「竖线边框」
+                    Round(cell, MinTheme.FillSelected, 7f);
+                    if (i > 0) Round(new Rect(cell.x, cell.y, 7f, cell.height), MinTheme.FillSelected, 0f);
+                    if (i < count - 1) Round(new Rect(cell.xMax - 7f, cell.y, 7f, cell.height), MinTheme.FillSelected, 0f);
+                }
+                Text(new Rect(cell.x + 2f, cell.y, cell.width - 4f, cell.height), labels[i], 11,
+                    on ? MinTheme.LabelPrimary : MinTheme.LabelSecondary, TextAnchor.MiddleCenter);
                 x += w;
             }
             return selected;

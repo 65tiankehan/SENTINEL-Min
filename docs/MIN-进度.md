@@ -750,3 +750,10 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 4. `PlayerBones` 没有 `Chest` 字段（0.16 里是 `Neck`/`Shoulders`），冲击波距离改取 `BodyPartCollider.Center`。
 5. `Harmony.UnpatchAll(string)` 已过时，改用实例 `UnpatchSelf()`。
 6. 用 PowerShell 解码整个 dll 找中文字面量会漏（元数据堆不对齐，UTF-16 解码错位）；要按字节比对 `Encoding.Unicode.GetBytes`。
+### 0.1.20 补丁：分段控件选中态不再「带竖线边框」
+- 现象：玩家页「子弹模式」三档里，选中的那一格右缘多出一条竖线，像给方块描了边。
+- 根因：`MinDraw.Segment` 的每个单元格内缩 2px，缝隙里透出轨道底色；而选中块用的是**半透明** `FillPrimary`（120,120,128,0.36）叠在同样半透明的轨道（0.24）上，两层叠出来的边界就是那条线。
+- 改法：`MinTheme` 新增不透明 `FillSelected = (74,74,78,255)`；`MinDraw.Segment` 与 `MinDraw.Pill` 的单元格改为**同宽同高、左右不留缝**，选中块只在外侧画圆角、内侧用直角补齐（首格外圆角保留、末格右外圆角保留），文字左右各留 3px/2px 内边距。
+- 对照图：`docs\design\segment-fix.html` → `segment-fix.png`（旧/新/首末格三种状态并排）。
+- 影响面：主页签、子页签、子弹模式三档、行内 ×0–×3 全部走同一套控件，这次一起变干净。
+- 重新打包后产物：`SENTINEL.Min.dll` 237,568 B / `48D5F652`；`payload.zip` 163,716 B / `5DF828F7`；`SENTINEL-MIN-Setup.exe` 3,532,800 B / `079EC36A`；`SENTINEL-MIN-Setup.zip` 1,572,952 B / `4A19F006`。

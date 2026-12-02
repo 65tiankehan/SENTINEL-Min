@@ -44,6 +44,12 @@ namespace SentinelMin.UI
         public static readonly Color FillSecondary = new Color(120f / 255f, 120f / 255f, 128f / 255f, 0.32f);
         public static readonly Color FillTertiary = new Color(118f / 255f, 118f / 255f, 128f / 255f, 0.24f);
 
+        /// <summary>
+        /// 分段控件「选中」块。半透明 FillPrimary 叠在半透明轨道上，边缘会透出两层叠加的接缝，
+        /// 看起来像「选中的方块带一圈竖线边框」——所以选中态用**不透明**色，且左右贴边不留缝。
+        /// </summary>
+        public static readonly Color FillSelected = new Color(74f / 255f, 74f / 255f, 78f / 255f, 1f);
+
         // ── 系统色（只用于状态）──────────────────────────────────
         public static readonly Color Green = new Color32(48, 209, 88, 255);
         public static readonly Color Blue = new Color32(10, 132, 255, 255);

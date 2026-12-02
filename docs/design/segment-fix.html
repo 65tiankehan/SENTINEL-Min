@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Segment 选中态：旧 vs 新</title>
+<style>
+  :root{
+    --panelBg:#1c1c1e; --card:#2c2c2e;
+    --track:rgba(118,118,128,.24);
+    --fillOld:rgba(120,120,128,.36);
+    --fillNew:#4a4a4e;
+    --label:#fff; --dim:rgba(235,235,245,.6);
+  }
+  body{margin:0;background:#151517;font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+       color:#eee;display:flex;gap:28px;padding:26px}
+  .col{width:392px}
+  h3{margin:0 0 4px;font-size:15px;font-weight:700}
+  p{margin:0 0 12px;font-size:12px;color:#a0a0a8;line-height:1.6}
+  .card{background:var(--card);border-radius:16px;padding:14px}
+  .track{background:var(--track);border-radius:11px;height:30px;display:flex}
+  /* 旧：每格内缩 2px，半透明叠半透明 → 缝里透出轨道，看着像选中块带一条竖线 */
+  .old .cell{margin:2px 2px;flex:1;border-radius:9px;display:grid;place-items:center;
+             font-size:12px;color:var(--dim);position:relative}
+  .old .cell.on{background:var(--fillOld);color:#fff;font-weight:700}
+  .old .cell.on::after{content:"";position:absolute;right:-2px;top:0;bottom:0;width:2px;background:var(--track)}
+  /* 新：单元格铺满，选中块不透明、内侧直角，只有外侧带圆角 */
+  .new .cell{margin:2px 0;flex:1;display:grid;place-items:center;font-size:12px;color:var(--dim)}
+  .new .cell.on{background:var(--fillNew);color:#fff;font-weight:700;
+                border-radius:0}
+  .new .cell.on.first{border-radius:9px 0 0 9px}
+  .new .cell.on.last{border-radius:0 9px 9px 0}
+  .new .cell.on.only{border-radius:9px}
+  .hint{margin-top:10px;font-size:11px;color:#8a8a92}
+</style>
+</head>
+<body>
+<div class="col old">
+  <h3>旧：留 2px 内缩</h3>
+  <p>轨道 24% + 选中块 36% 两层半透明叠加，缝隙里透出轨道色 → 选中的方块右边多出一条竖线，像描了边框。</p>
+  <div class="card"><div class="track">
+    <div class="cell">普通</div><div class="cell on">冲击</div><div class="cell">吸血</div>
+  </div></div>
+  <div class="hint">放大看：竖线在「冲击」右缘</div>
+</div>
+
+<div class="col new">
+  <h3>新：铺满 + 不透明</h3>
+  <p>选中块与单元格同宽同高，颜色改成不透明的 <code>#4a4a4e</code>；内侧削成直角、只有外侧两侧留圆角，和整条轨道浑然一块。</p>
+  <div class="card"><div class="track">
+    <div class="cell">普通</div><div class="cell on">冲击</div><div class="cell">吸血</div>
+  </div></div>
+  <div class="hint">同一位置，没有竖线了</div>
+</div>
+
+<div class="col new">
+  <h3>新：选中第一格 / 最后一格</h3>
+  <p>首尾仍保留外侧圆角，不会戳出轨道边界。</p>
+  <div class="card"><div class="track">
+    <div class="cell on first">普通</div><div class="cell">冲击</div><div class="cell">吸血</div>
+  </div></div>
+  <div style="height:8px"></div>
+  <div class="card"><div class="track">
+    <div class="cell">普通</div><div class="cell">冲击</div><div class="cell on last">吸血</div>
+  </div></div>
+</div>
+</body>
+</html>
