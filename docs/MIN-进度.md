@@ -874,3 +874,48 @@ Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.curren
 - `OverlapSphereNonAlloc` 的返回值 == 数组长度时**必须当成截断**，不能当成「正好装满」。所有物理查询都要留这个判断。
 - 物理查询结果顺序不可依赖：静态几何体先来，角色可能在最后。
 - 上一版把「观测」和「调用」分开了，才让这个问题在 0.1.21/0.1.22 连续两轮里看起来像「链路正常」。
+## 0.1.24（2026-12-03）· 冲击弹「推得动、打不掉血」：DamageInfo 只能用真实 Shot 构造
+
+### 关键证据
+0.1.23 的日志里出现了上一版没抓到的告警：
+```
+[MIN] 冲击弹目标失败 NullReferenceException: Object reference not set to an instance of an object
+[MIN] 冲击弹部分目标失败 affected=0 failed=1
+```
+用户同时反馈「bot 有明显位移」——位移与伤害在同一次调用里，位移成功、伤害 NRE，正好对上这两行。
+
+### 根因
+`TryApplyToTarget` 里写的是 `new DamageInfo(EDamageType.Blunt, null)`。反编译确认：`DamageInfo` 是 **struct，且只有一个构造器** `DamageInfo(EDamageType damageType, Shot shot)`，构造器内部直接解引用 shot：
+
+```
+Damage = shot.AvoidAdditionalDamage ? 0f : shot.Damage;
+…
+HittedBallisticCollider = shot.HittedBallisticCollider;
+Player = shot.Player;
+SourceId = shot.Ammo.TemplateId;
+```
+
+传 `null` ⇒ 构造器里 NRE ⇒ 每次冲击波都在「推离已执行、伤害未构造」处失败：`hit` 恒 0，人却被推得动。免费版能跑，是因为它从真实命中弹上取的 `Shot`。
+
+顺带一个会静默吞伤害的坑：`BodyPartCollider.ApplyHit` 的内部条件是 `if (playerBridge != null && damageInfo.IsForwardHit) return playerBridge.ApplyShot(...); return null;` —— `IsForwardHit` 默认 false 时不施加也不报错。
+
+### 改法
+1. `BulletEffectRuntime.ImpactState` 增加 `public Shot Source;`，在 `PrepareImpact` 里存 `Source = shot`；`ApplyShockwave` 透传给 `ShockwaveService.Apply(..., Shot sourceShot)`。
+2. `TryApplyToTarget` 改用 `new DamageInfo(EDamageType.Blunt, sourceShot)` 构造后覆盖各字段（伤害、方向、命中点、`Weapon`、`SourceId`），并显式 `IsForwardHit = true`。
+3. `sourceShot == null` 时记一条 `shockwave:noshot` 并跳过伤害（推离仍生效），不再抛异常。
+4. `ApplyHit` 返回 null 时记 `shockwave:nullhit`，把「没施加」变成可见事件。
+
+### 产物（0.1.24）
+- `SENTINEL.Min.dll` **241,664 B / `029A399B`**（已覆盖到 `E:\EFT\BepInEx\plugins\SENTINEL.Min\`）
+- `payload.zip` 166,342 B / `F7FF8F27`
+- `SENTINEL-MIN-Setup.exe` 3,535,360 B / `9A688673`；zip 1,576,401 B / `DF007667`
+
+### 验收判据
+进图选冲击，对 bot 脚下开一枪：
+- 日志出现 `shock=N(hit ≥1 …)`；
+- bot 掉血（无甲时更直观）；
+- 若出现 `shockwave:nullhit`，说明 `playerBridge` 侧还有问题，把该行发我。
+
+### 教训
+- **struct 的唯一构造器如果解引用参数，就不能「先传 null 再赋值字段」**；C# 里 `default(DamageInfo)` + 逐字段赋值也是合法路径，但必须确认没有依赖构造器副作用（本例 `SourceId`、`StaminaBurnRate` 都来自 shot）。
+- 效果类代码先做「位移」再做「伤害」时，异常会伪装成「部分生效」，比完全失效更难查；要么先算完所有参数再统一施加，要么各自 try 并分别计数。

@@ -47,6 +47,7 @@ namespace SentinelMin.Features
             public Vector3 Normal;
             public Item Weapon;
             public string SourceProfileId;
+            public Shot Source;                // 触发这次冲击的原弹；DamageInfo 只能由真实 Shot 构造
             public Player Target;
             public bool TargetWasAlive;
             public bool HasHealthSnapshot;
@@ -231,6 +232,7 @@ namespace SentinelMin.Features
                 Normal = shot.HitNormal,
                 Weapon = shot.Weapon,
                 SourceProfileId = shot.PlayerProfileID,
+            Source = shot,
                 Target = relation == TargetRelation.Enemy ? target : null,
                 TargetWasAlive = targetAlive,
                 HasHealthSnapshot = hasSnapshot,
@@ -250,7 +252,7 @@ namespace SentinelMin.Features
                     case BulletMode.Shockwave:
                         _nShock++;
                         {
-                            int hit = ShockwaveService.Apply(state.Point, ShockwaveRadius, state.Weapon, state.SourceProfileId);
+                            int hit = ShockwaveService.Apply(state.Point, ShockwaveRadius, state.Weapon, state.SourceProfileId, state.Source);
                             _nShockHit += hit;
                             _nShockCol = ShockwaveService.LastColliders;
                             _nShockPly = ShockwaveService.LastPlayers;

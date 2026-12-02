@@ -42,7 +42,7 @@ namespace SentinelMin.Features
         internal static int LastAffected { get; private set; }
 
         /// <summary>施加一次冲击波，返回被影响到的敌人数（日志/自检用）。</summary>
-        internal static int Apply(Vector3 origin, float radius, Item weapon, string sourceId)
+        internal static int Apply(Vector3 origin, float radius, Item weapon, string sourceId, Shot sourceShot)
         {
             if (radius <= 0.01f) return 0;
 
@@ -54,7 +54,7 @@ namespace SentinelMin.Features
             int failed = 0;
             for (int i = 0; i < Targets.Count; i++)
             {
-                if (TryApplyToTarget(Targets[i], origin, radius, weapon, sourceId)) affected++;
+                if (TryApplyToTarget(Targets[i], origin, radius, weapon, sourceId, sourceShot)) affected++;
                 else failed++;
             }
 
@@ -138,7 +138,7 @@ namespace SentinelMin.Features
             TargetDistanceSqr[b] = distance;
         }
 
-        private static bool TryApplyToTarget(BodyPartCollider bodyPart, Vector3 origin, float radius, Item weapon, string sourceId)
+        private static bool TryApplyToTarget(BodyPartCollider bodyPart, Vector3 origin, float radius, Item weapon, string sourceId, Shot sourceShot)
         {
             try
             {
@@ -172,7 +172,18 @@ namespace SentinelMin.Features
                 }
 
                 float damage = CalculateQuadraticFalloff(MaximumDamage, MinimumDamage, distance, radius);
-                var damageInfo = new DamageInfo(EDamageType.Blunt, null)
+
+                // DamageInfo 只有一个构造器 DamageInfo(EDamageType, Shot)，内部直接解引用 shot（shot.Ammo.TemplateId 等）。
+                // 传 null 会在构造器里抛 NRE —— 这正是 0.1.23 之前「推得动但打不掉血」的原因：
+                // 推离在构造 DamageInfo 之前就执行了，所以表现成「有位移、hit 恒 0」。
+                if (sourceShot == null)
+                {
+                    BulletEffectRuntime.WarnOnce("shockwave:noshot",
+                        "冲击弹缺少原弹引用，跳过伤害（推离仍生效）");
+                    return false;
+                }
+
+                var damageInfo = new DamageInfo(EDamageType.Blunt, sourceShot)
                 {
                     Damage = damage,
                     ArmorDamage = damage * 0.4f,
@@ -186,8 +197,15 @@ namespace SentinelMin.Features
                     HeavyBleedingDelta = 0f,
                     LightBleedingDelta = 0f,
                     SourceId = sourceId,
+                    IsForwardHit = true,     // ApplyHit 内部：playerBridge != null && IsForwardHit 才真正 ApplyShot
                 };
-                bodyPart.ApplyHit(damageInfo, ShotId.EMPTY_SHOT_ID);
+                var result = bodyPart.ApplyHit(damageInfo, ShotId.EMPTY_SHOT_ID);
+                if (result == null)
+                {
+                    BulletEffectRuntime.WarnOnce("shockwave:nullhit",
+                        "冲击弹 ApplyHit 返回 null（playerBridge 为空或 IsForwardHit=false）");
+                    return false;
+                }
                 return true;
             }
             catch (Exception ex)
