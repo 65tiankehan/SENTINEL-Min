@@ -14,7 +14,7 @@ namespace SentinelMin.Shared
         public const string ProductName = "SENTINEL MIN";
 
         /// <summary>产品版本。MIN 走独立 0.x 线，与完整版 3.x / Pro 1.x 互不相干。</summary>
-        public const string Version = "0.1.18";
+        public const string Version = "0.1.19";
 
         /// <summary>BepInEx 插件 GUID（不随品牌改动）。</summary>
         public const string PluginGuid = "com.sentinel.min";

@@ -643,3 +643,55 @@ node shoot-cover.mjs             # min + family 两张
 
 - 视频封面上真机图替换：现在右侧是排出来的面板；若拿到原分辨率、只含面板的截图，替换 `.win` 内层即可，版式不动。
 - `docs/kook/*0.1.18.md` 已就绪但**尚未发到频道**（等用户贴）。
+## 0.1.19（2026-12-02）· 修局内面板点不动：鼠标坐标被换算了两次
+
+### 现象
+0.1.17 已经接管了指针（`panel shown cursor=free`），但 2560×1440 的玩家仍然「面板看得见、点哪儿都没反应」，一整天 20 多次点击全部落空。1080p 下同一个 dll 点得动。
+
+### 根因（坐标被换算两次）
+`UI\MinDraw.cs` 的画法是「整块 GUI 用 `GUI.matrix` 放大 `scale = Screen.height / 1080f`（1440 下 = 1.33），然后所有 rect 都按虚拟坐标算」。问题出在命中路径把这些 rect 和鼠标直接比较：
+
+```csharp
+// 0.1.18 及以前
+Vector2 p = Event.current.mousePosition;
+if (Scale > 0.001f) p /= Scale;      // ← 多除了一次
+```
+
+Unity 在处理事件时**已经**用 `GUI.matrix` 的逆矩阵把 `Event.current.mousePosition` 变换过一遍，它本身就在虚拟坐标里。再除一次就等于换算了两次。
+
+用玩家自己的诊断日志验算（`[MIN] ui-click-miss raw=1640,518 scale=1.33 panel=1504,…`）：
+
+| 量 | 值 | 判断 |
+|---|---|---|
+| 面板矩形（虚拟坐标） | x ∈ 1504 … 1896 | — |
+| 事件报的 `raw.x` | **1640** | 落在面板内 ⇒ 事件坐标是虚拟坐标 |
+| 面板矩形（屏幕像素） | 1504×1.33 … 1896×1.33 = 2000 … 2522 | 玩家确实点在面板上（屏幕 x≈2186） |
+| 代码里 `raw / 1.33` | **1233** | 跑到面板左侧 271 px，必然落空 |
+
+⇒ 1080p 下 `scale = 1`，除以 1 是空操作，所以作者自测永远正常；只要不是 1080p 高度，整块面板都点不中。
+
+### 改法
+1. `UI\MinDraw.cs` 的 `Mouse` 属性去掉 `p /= Scale`，改为直接用事件坐标（`- ViewOrigin + ViewScroll` 保留，滚动区仍然要对齐视图原点）。
+2. `Scale` 字段保留但注明**只用于绘制与自检**，命中路径不许再读。
+3. `UI\MinPanel.cs` 加坐标系自检（每局一次，非 1 倍缩放才打）：同时报「原值」和「除以 scale 后」哪个落在面板内，下次再有类似怀疑，一行日志就能定性。
+
+```
+[MIN] ui-space-check scale=1.33 screen=2560x1440 raw=2186,522 inPanel=yes raw/scale=1640,392 inPanel=no panel=1504,12 392x708
+```
+
+验收判据：日志出现上面这行（`raw … inPanel=yes`、`raw/scale … inPanel=no`），且面板所有按钮、页签、子页签、行内 ×0–×3 都能点。
+
+### 产物
+| 文件 | 字节 | sha256 前 8 |
+|---|---:|---|
+| `bin\Release\SENTINEL.Min.dll` | 223,744 | `FEC53844` |
+| `installer\src-tauri\payload\payload.zip` | 153,541 | `4B9AA361` |
+| `installer\dist\SENTINEL-MIN-Setup.exe` | 3,522,560 | `6E6CF36B` |
+| `installer\dist\SENTINEL-MIN-Setup.zip` | 1,563,335 | `727A6F83` |
+
+- 版本串核对：dll 内 UTF-16 `0.1.19` ×11、`0.1.18` ×0；exe 内 ASCII `0.1.19` ×1、`0.1.18` ×0。
+- 构建：`dotnet build -c Release` 0 警告 0 错误；`cargo build --release` 通过（唯一警告是既有 `server_mod_dir` 未使用）。
+- 坑：首次 `cargo build --offline` 报 `failed to download brotli v9.1.1`，去掉 `--offline` 联网补齐后正常（这台机的 registry 缓存里少了这个 crate）。
+
+### 教训
+凡是「用 `GUI.matrix` 缩放 + 自己算命中」的 IMGUI 面板，都必须留一条「非 1 倍缩放」的验证路径；只在 1080p 自测等于没测。

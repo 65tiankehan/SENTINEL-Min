@@ -18,14 +18,18 @@ namespace SentinelMin.UI
         public static bool Ready { get; private set; }
 
         /// <summary>
-        /// 当前 GUI.matrix 的缩放系数。画的时候整体放大，但 Event.current.mousePosition 仍然是屏幕像素，
-        /// 所以命中测试必须先把鼠标换算回虚拟坐标，否则非 1080p 分辨率下按钮点不中。
+        /// 当前 GUI.matrix 的缩放系数 —— 只用于画，**不参与命中换算**。
+        /// 事实：Unity 处理事件时已用 GUI.matrix 的逆矩阵把 Event.current.mousePosition 变换过一遍，
+        /// 它本身就在「虚拟坐标」里。0.1.18 及以前这里又除了一次 Scale，等于换算了两次：
+        /// 2560×1440（scale=1.33）下点面板 x≈2186 → 事件报 1640（=2186/1.33，正落在面板 1504..1908 内），
+        /// 再除一次变 1233 → 跑到面板左侧，点击全部落空；1080p 下 scale=1 恰好掩盖了这个 bug。
+        /// 保留字段是给诊断日志和「非 1 倍缩放」自检用，命中路径不许再读它。
         /// </summary>
         public static float Scale = 1f;
 
         /// <summary>
         /// 当前滚动视图左上角的虚拟坐标。内容在 ScrollView 里是按「内容坐标」画的，
-        /// 而 Event.current.mousePosition 是屏幕像素，必须减视图原点、加滚动量才对得上。
+        /// 而 Event.current.mousePosition 是虚拟坐标，必须减视图原点、加滚动量才对得上。
         /// 不在滚动区时为 (0,0)。
         /// </summary>
         public static Vector2 ViewOrigin;
@@ -40,8 +44,8 @@ namespace SentinelMin.UI
         {
             get
             {
+                // 不要再除 Scale：事件坐标来自 Unity 已按 GUI.matrix 反算过的虚拟坐标系。
                 Vector2 p = Event.current != null ? Event.current.mousePosition : Vector2.zero;
-                if (Scale > 0.001f) p /= Scale;
                 return p - ViewOrigin + ViewScroll;
             }
         }

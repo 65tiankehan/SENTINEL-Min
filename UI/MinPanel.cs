@@ -154,6 +154,14 @@ namespace SentinelMin.UI
 
                 DrawFooter(rect, rect.y + height - footerHeight);
 
+                // 非 1 倍缩放下第一次点击时打一条自检：同时报「原值」与「除以 scale 后」哪个落在面板内，
+                // 用来证明 Unity 到底把 mousePosition 放在哪个坐标系里（这一条能直接判定命中换算对不对）。
+                if (clicking && !_uiSpaceChecked && Mathf.Abs(scale - 1f) > 0.01f)
+                {
+                    _uiSpaceChecked = true;
+                    LogUiSpaceCheck(rect, scale);
+                }
+
                 if (clicking && !MinDraw.HitSomething)
                 {
                     LogClickMiss(rect, scale);
@@ -173,6 +181,31 @@ namespace SentinelMin.UI
         /// 且只有真正的 MouseDown 才会进来，量很小 —— 但默认仍然关着，只有设置页里的
         /// 「诊断日志」打开才写，免得给普通玩家的日志加噪。
         /// </summary>
+        private bool _uiSpaceChecked;
+
+        /// <summary>坐标系自检（每局一次）：非 1 倍缩放下，原值与除以 scale 后哪个落在面板内。</summary>
+        private void LogUiSpaceCheck(Rect panel, float scale)
+        {
+            try
+            {
+                Vector2 raw = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+                Vector2 divided = scale > 0.001f ? raw / scale : raw;
+                bool rawIn = panel.Contains(raw);
+                bool divIn = panel.Contains(divided);
+                string text = "[MIN] ui-space-check scale=" + scale.ToString("0.00") +
+                    " screen=" + Screen.width + "x" + Screen.height +
+                    " raw=" + raw.x.ToString("0") + "," + raw.y.ToString("0") + " inPanel=" + (rawIn ? "yes" : "no") +
+                    " raw/scale=" + divided.x.ToString("0") + "," + divided.y.ToString("0") + " inPanel=" + (divIn ? "yes" : "no") +
+                    " panel=" + panel.x.ToString("0") + "," + panel.y.ToString("0") +
+                    " " + panel.width.ToString("0") + "x" + panel.height.ToString("0");
+                SentinelMinPlugin.Log.LogInfo(text);
+                Core.CompatLedger.Note("ui", "space-check raw-in=" + (rawIn ? "yes" : "no") + " div-in=" + (divIn ? "yes" : "no"));
+            }
+            catch
+            {
+            }
+        }
+
         private void LogClickMiss(Rect panel, float scale)
         {
             if (!_settings.Diagnostics) return;
