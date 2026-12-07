@@ -963,3 +963,30 @@ SourceId = shot.Ammo.TemplateId;
   所有 .NET 文件 API 一律传绝对路径。
 - 全屏游戏在前台时 `SetForegroundWindow` + 模拟点击打不到安装器窗口（点空了，界面没变），
   但 `PrintWindow(hwnd, hdc, 2)` 仍能拍到被遮挡的窗口内容 —— 以后验 GUI 用这个，别用屏幕截图。
+
+---
+
+## 2026-12-07 · Forge 上架准备（0.1.25）
+
+### 做了什么
+
+| 项 | 结果 |
+|---|---|
+| 仓库转公开 | 原 private、无 LICENSE。补 `LICENSE`(MIT) + 重写 `README.md` 到 0.1.25，经 REST API 提交（`42843f9f` README / `7e7ad58b` LICENSE），`gh api PATCH -f private=false` 转公开，GitHub 识别 `license=MIT`，匿名 raw `200 OK` |
+| 密钥扫描 | 公开前扫 `ghp_` / `github_pat_` / `sk-` / `AKIA` / `BEGIN ... PRIVATE KEY` / `password=`，0 命中；仓库 139 文件 / 734 KiB |
+| Forge 字段 | 全部值落到 `docs/Forge-上架-0.1.25.md`：GUID 用代码真值 `com.sentinel.min`（表单里曾误填 `com.65tiankehan.sentinelmin`）、License MIT、Category Bots、SPT `~4.1.6`、Fika = Unknown、依赖 BigBrain `~1.5.0`、Cheat Warning 必勾 |
+| 长文案 | Teaser（≤255）与 Description 全文落到 `docs/Forge-描述-0.1.25.md`，英文主 + 中文速览 |
+| Forge 用 mod 包 | 从**已发布安装器内嵌 payload** 原样抠出，改名 `SENTINEL-MIN-0.1.25.zip`：166,346 B / `8F0B2491…60793`，内含 4 文件（dll 241,664 · pdb 78,988 · server dll 29,184 · package.json 187） |
+| 三处可下载 | Release 资产、Dist 仓库树（`b69ed1e`，`*.zip` 被 `.gitignore` 挡，需 `git add -f`）、`gh-proxy.com` 镜像——`HEAD` 全 `200` / `166,346` |
+| Dist README | 资产表、下载段（exe 与 zip 的区别）、校验示例、发布记录表四处同步 |
+
+### 关键决策：为什么不重新编译一份给 Forge
+
+本项目构建**非确定性**：同一源码连编两次，dll 尺寸不变（241,664 / 29,184）但字节不同。
+若给 Forge 的是「新编译产物」，用户从 Forge 装的与我们 exe 装的就不是同一份字节，报错、版本、哈希永远对不上账。
+所以 Forge 包一律从**已发布 exe 内嵌 payload** 抠，二者逐字节一致，只有打包层级不同。
+
+### 待办
+
+- VirusTotal 链接需本人在站点上传 zip 后回填（本地哈希已给，供核对上传的是同一份）。
+- 服务端元数据 `License` 已改 MIT 但未替换已发布安装器，0.1.26 打包自然带上。

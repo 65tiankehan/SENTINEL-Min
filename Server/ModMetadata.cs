@@ -32,5 +32,5 @@ public sealed record ModMetadata : IModMetadata
 
     public string? Url { get; init; }
 
-    public string License { get; init; } = "Proprietary";
+    public string License { get; init; } = "MIT";
 }
