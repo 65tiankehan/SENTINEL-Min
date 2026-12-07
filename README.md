@@ -22,9 +22,12 @@
 
 ## 下载
 
-- 直连：<https://github.com/65tiankehan/SENTINEL-Min-Dist/releases/latest>
-- 镜像：`https://gh-proxy.com/https://github.com/65tiankehan/SENTINEL-Min-Dist/releases/latest`
+- 安装器 · 直连：<https://github.com/65tiankehan/SENTINEL-Min-Dist/releases/latest>
+- 安装器 · 镜像：`https://gh-proxy.com/https://github.com/65tiankehan/SENTINEL-Min-Dist/releases/latest`
+- Mod 包（Forge / 手动）：与 Release 同一页的 `SENTINEL-MIN-<版本>.zip`，根目录即游戏目录结构
 - 交流 / 反馈：<https://kook.vip/nvTaEr>
+
+配套文档：`docs/发布稿-0.1.25.md`（面向使用者）· `docs/Forge-上架-0.1.25.md`（上架字段与打包口径）· `docs/Forge-描述-0.1.25.md`（商店长文案原文）
 
 ## 安装
 
