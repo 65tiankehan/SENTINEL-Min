@@ -42,6 +42,51 @@ pub struct AppState {
     pub last_root: String,
 }
 
+/// 安装器支持的三语。前端会把当前语言带进每个命令，
+/// 这样返回给界面的 message（"环境正常"、"已卸载" 这类）不会前后不一致。
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub enum Lang {
+    Zh,
+    En,
+    Ru,
+}
+
+fn lang_of(value: &Option<String>) -> Lang {
+    match value.as_deref().unwrap_or("").to_ascii_lowercase().as_str() {
+        "zh" | "zh-cn" | "zh-hans" | "zh-sg" => Lang::Zh,
+        "ru" | "ru-ru" => Lang::Ru,
+        _ => Lang::En,
+    }
+}
+
+fn t(lang: Lang, zh: &str, en: &str, ru: &str) -> String {
+    match lang {
+        Lang::Zh => zh.to_string(),
+        Lang::En => en.to_string(),
+        Lang::Ru => ru.to_string(),
+    }
+}
+
+/// 读系统界面语言（Windows 注册表 `LocaleName`，形如 `zh-CN` / `ru-RU`）。
+/// 前端自动选语言时优先问这里，比 WebView2 的 `navigator.language` 可靠：
+/// 后者会被浏览器的「语言偏好列表」影响，注册表只反映真正的系统语言。
+fn system_locale() -> String {
+    #[cfg(windows)]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        use winreg::RegKey;
+        if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Control Panel\International") {
+            if let Ok(name) = key.get_value::<String, _>("LocaleName") {
+                let name = name.trim().to_string();
+                if !name.is_empty() {
+                    return name;
+                }
+            }
+        }
+    }
+    std::env::var("LANG").unwrap_or_default()
+}
+
 fn state_file() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA")
         .ok()
@@ -120,7 +165,7 @@ fn has_bigbrain_anywhere(root: &Path) -> bool {
     false
 }
 
-fn check(root: &Path) -> Detection {
+fn check(root: &Path, lang: Lang) -> Detection {
     let has_game = root.join("EscapeFromTarkov.exe").is_file();
     let has_bepinex = root.join("BepInEx").is_dir();
     let has_server_root = root.join("SPT_Runtime/user/mods").is_dir() || root.join("user/mods").is_dir();
@@ -129,16 +174,31 @@ fn check(root: &Path) -> Detection {
 
     let mut missing = Vec::new();
     if !has_game {
-        missing.push("找不到 EscapeFromTarkov.exe");
+        missing.push(t(
+            lang,
+            "找不到 EscapeFromTarkov.exe",
+            "EscapeFromTarkov.exe not found",
+            "EscapeFromTarkov.exe не найден",
+        ));
     }
     if !has_bepinex {
-        missing.push("找不到 BepInEx");
+        missing.push(t(lang, "找不到 BepInEx", "BepInEx not found", "BepInEx не найден"));
     }
     if !has_server_root {
-        missing.push("找不到 SPT_Runtime/user/mods");
+        missing.push(t(
+            lang,
+            "找不到 SPT_Runtime/user/mods",
+            "SPT_Runtime/user/mods not found",
+            "SPT_Runtime/user/mods не найден",
+        ));
     }
     if !has_bigbrain {
-        missing.push("未检测到 BigBrain（保镖能生成但不会动）");
+        missing.push(t(
+            lang,
+            "未检测到 BigBrain（保镖能生成但不会动）",
+            "BigBrain not detected (bodyguards spawn but never move)",
+            "BigBrain не найден (телохранители появятся, но не сдвинутся)",
+        ));
     }
 
     Detection {
@@ -149,29 +209,31 @@ fn check(root: &Path) -> Detection {
         has_bigbrain,
         installed,
         message: if missing.is_empty() {
-            "环境正常".to_string()
+            t(lang, "环境正常", "All checks passed", "Всё в порядке")
         } else {
-            missing.join("；")
+            missing.join(if lang == Lang::Zh { "；" } else { "; " })
         },
     }
 }
 
-fn server_mod_dir(root: &Path) -> PathBuf {
-    if root.join("SPT_Runtime/user/mods").is_dir() {
-        root.join(SERVER_DIR)
-    } else {
-        root.join("user/mods/SENTINEL.Min.Server")
-    }
-}
 
-fn extract_to(root: &Path) -> Result<(Vec<String>, u64), String> {
-    let mut archive =
-        zip::ZipArchive::new(Cursor::new(PAYLOAD)).map_err(|e| format!("载荷损坏：{e}"))?;
+fn extract_to(root: &Path, lang: Lang) -> Result<(Vec<String>, u64), String> {
+    let corrupt = |e: String| {
+        t(
+            lang,
+            &format!("载荷损坏：{e}"),
+            &format!("Payload is corrupt: {e}"),
+            &format!("Архив повреждён: {e}"),
+        )
+    };
+    let mut archive = zip::ZipArchive::new(Cursor::new(PAYLOAD)).map_err(|e| corrupt(e.to_string()))?;
     let mut files = Vec::new();
     let mut bytes = 0u64;
 
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(|e| format!("读取载荷失败：{e}"))?;
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|e| corrupt(e.to_string()))?;
         let name = entry.name().replace('\\', "/");
         if name.contains("..") {
             continue;
@@ -189,13 +251,35 @@ fn extract_to(root: &Path) -> Result<(Vec<String>, u64), String> {
 
         let target = root.join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("建目录失败 {}：{e}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|e| {
+                t(
+                    lang,
+                    &format!("建目录失败 {}：{e}", parent.display()),
+                    &format!("Cannot create {}: {e}", parent.display()),
+                    &format!("Не удалось создать {}: {e}", parent.display()),
+                )
+            })?;
         }
 
         let mut buffer = Vec::new();
-        std::io::copy(&mut entry, &mut buffer).map_err(|e| format!("解压失败 {name}：{e}"))?;
-        let mut file = fs::File::create(&target).map_err(|e| format!("写入失败 {}：{e}", target.display()))?;
-        file.write_all(&buffer).map_err(|e| format!("写入失败 {}：{e}", target.display()))?;
+        std::io::copy(&mut entry, &mut buffer).map_err(|e| {
+            t(
+                lang,
+                &format!("解压失败 {name}：{e}"),
+                &format!("Cannot extract {name}: {e}"),
+                &format!("Не удалось распаковать {name}: {e}"),
+            )
+        })?;
+        let write_error = |e: std::io::Error| {
+            t(
+                lang,
+                &format!("写入失败 {}：{e}", target.display()),
+                &format!("Cannot write {}: {e}", target.display()),
+                &format!("Не удалось записать {}: {e}", target.display()),
+            )
+        };
+        let mut file = fs::File::create(&target).map_err(write_error)?;
+        file.write_all(&buffer).map_err(write_error)?;
 
         bytes += buffer.len() as u64;
         files.push(relative);
@@ -205,8 +289,14 @@ fn extract_to(root: &Path) -> Result<(Vec<String>, u64), String> {
 }
 
 #[tauri::command]
-fn detect_path(root: String) -> Detection {
-    check(&normalize_root(&root))
+fn detect_path(root: String, lang: Option<String>) -> Detection {
+    check(&normalize_root(&root), lang_of(&lang))
+}
+
+/// 前端启动时问一次系统语言，用来决定界面用中文、英文还是俄语。
+#[tauri::command]
+fn system_lang() -> String {
+    system_locale()
 }
 
 #[tauri::command]
@@ -226,17 +316,23 @@ fn save_state(intro_seen: bool, last_root: String) -> bool {
 }
 
 #[tauri::command]
-fn install(root: String) -> Report {
+fn install(root: String, lang: Option<String>) -> Report {
+    let lang = lang_of(&lang);
     let base = normalize_root(&root);
     if !base.join("BepInEx").is_dir() {
         return Report {
             ok: false,
-            message: "这个目录里没有 BepInEx，先确认选的是游戏根目录。".into(),
+            message: t(
+                lang,
+                "这个目录里没有 BepInEx，先确认选的是游戏根目录。",
+                "There is no BepInEx folder here — make sure this is the game root.",
+                "В этой папке нет BepInEx — проверь, что это корень игры.",
+            ),
             ..Default::default()
         };
     }
 
-    match extract_to(&base) {
+    match extract_to(&base, lang) {
         Ok((files, bytes)) => {
             write_uninstall_entry(&base);
             let mut state = read_state();
@@ -247,7 +343,12 @@ fn install(root: String) -> Report {
                 ok: true,
                 files,
                 bytes,
-                message: format!("已安装 {} 个文件（{} KB）", bytes / 1024, bytes / 1024),
+                message: t(
+                    lang,
+                    &format!("已安装，共 {} KB", bytes / 1024),
+                    &format!("Installed, {} KB total", bytes / 1024),
+                    &format!("Установлено, всего {} КБ", bytes / 1024),
+                ),
             }
         }
         Err(error) => Report {
@@ -259,7 +360,8 @@ fn install(root: String) -> Report {
 }
 
 #[tauri::command]
-fn uninstall(root: String, keep_config: bool) -> Report {
+fn uninstall(root: String, keep_config: bool, lang: Option<String>) -> Report {
+    let lang = lang_of(&lang);
     let base = normalize_root(&root);
     let mut removed = Vec::new();
 
@@ -291,9 +393,19 @@ fn uninstall(root: String, keep_config: bool) -> Report {
         files: removed,
         bytes: 0,
         message: if keep_config {
-            "已卸载，设置文件保留".into()
+            t(
+                lang,
+                "已卸载，设置文件保留",
+                "Uninstalled — your settings file was kept",
+                "Удалено — файл настроек сохранён",
+            )
         } else {
-            "已卸载，设置一并删除".into()
+            t(
+                lang,
+                "已卸载，设置一并删除",
+                "Uninstalled — settings removed as well",
+                "Удалено вместе с настройками",
+            )
         },
     }
 }
@@ -384,6 +496,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             detect_path,
+            system_lang,
             load_state,
             save_state,
             install,
@@ -483,5 +596,29 @@ mod tests {
         fs::create_dir_all(&plugins).unwrap();
         assert!(!has_bigbrain_anywhere(&base));
         let _ = fs::remove_dir_all(&base);
+    }
+
+    /// 语言判定：前端传的是 language tag，各种写法都要落到同一种；
+    /// 空值/未知值一律给英文，绝不能让界面停在无字状态。
+    #[test]
+    fn maps_language_tags() {
+        for tag in ["zh", "zh-CN", "zh-Hans", "ZH-cn"] {
+            assert!(lang_of(&Some(tag.to_string())) == Lang::Zh, "{tag} 应判为中文");
+        }
+        for tag in ["ru", "ru-RU", "RU"] {
+            assert!(lang_of(&Some(tag.to_string())) == Lang::Ru, "{tag} 应判为俄语");
+        }
+        for tag in ["", "en", "en-US", "de-DE"] {
+            assert!(lang_of(&Some(tag.to_string())) == Lang::En, "{tag} 应回落英文");
+        }
+        assert!(lang_of(&None) == Lang::En);
+    }
+
+    /// 三语表不能有漏翻：拿一条最长的俄语串验证 t() 真的按语言分支。
+    #[test]
+    fn translates_by_language() {
+        assert_eq!(t(Lang::Zh, "环境正常", "ok", "ok"), "环境正常");
+        assert_eq!(t(Lang::En, "环境正常", "All checks passed", "ok"), "All checks passed");
+        assert_eq!(t(Lang::Ru, "环境正常", "ok", "Всё в порядке"), "Всё в порядке");
     }
 }

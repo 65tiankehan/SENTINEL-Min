@@ -919,3 +919,47 @@ SourceId = shot.Ammo.TemplateId;
 ### 教训
 - **struct 的唯一构造器如果解引用参数，就不能「先传 null 再赋值字段」**；C# 里 `default(DamageInfo)` + 逐字段赋值也是合法路径，但必须确认没有依赖构造器副作用（本例 `SourceId`、`StaminaBurnRate` 都来自 shot）。
 - 效果类代码先做「位移」再做「伤害」时，异常会伪装成「部分生效」，比完全失效更难查；要么先算完所有参数再统一施加，要么各自 try 并分别计数。
+---
+
+## 0.1.25 · 安装器三语（2026-12-07）
+
+### 做了什么
+
+安装器原本只有中文硬编码。现在整套支持 **简体中文 / English / Русский**，并且两种方式都能选：
+
+1. **自动**：启动时 `invoke("system_lang")` → Rust 读注册表 `HKCU\Control Panel\International\LocaleName`（`zh-CN` / `ru-RU` …），
+   `ru*` → 俄语、`zh*` → 中文、其余 → 英语。读不到注册表才退回 `navigator.language`（WebView2 会受浏览器语言偏好影响，可靠性次一档）。
+2. **手动**：标题栏常驻「中 / EN / RU」三格分段控件，点哪个整套换哪个，写进 `localStorage["sentinel-min.lang"]`；
+   下次启动**优先用你上次手选的**，不被系统语言覆盖。
+
+### 两个容易漏的地方
+
+- **后端文案也得翻**。界面翻了、弹出来的却是「未检测到 BigBrain」会显得半成品。所以 Rust 侧加了
+  `enum Lang { Zh, En, Ru }` + `fn t(lang, zh, en, ru)`，`detect_path` / `install` / `uninstall` 全部收 `lang: Option<String>`，
+  检测缺失项、安装/卸载结果、载荷损坏这类异常文案都跟当前语言走。
+- **俄语比中文长 40%**。卡片描述原来是单行 `ellipsis`，俄语会被截成「Шесть фиксированных медикаментов — …」。
+  改成 `-webkit-line-clamp:2`（最多两行），按钮加 `white-space:nowrap` 保证 `Переустановить` / `Всё равно удалить` 不折行。
+
+### 验证（都是实测，不是目测）
+
+| 项 | 结果 |
+|---|---|
+| 自动判定 | 假 `system_lang` 返回 `ru-RU` → 首屏标题为 `Телохранители рядом с тобой` |
+| 手动切中文 | 点「中」→ `保镖，跟在你身边` |
+| 手动切英文 | 点「EN」→ `Bodyguards that stay with you`，`localStorage=en`，`<html lang="en">` |
+| 布局 | 520×448 下逐页截图：zh/en/ru 的 ready、uninstall、intro1、intro2 共 10 张，无折行/截断/溢出 |
+| 真机窗口 | `PrintWindow` 抓到运行中的安装器：标题栏三格控件在、版本 `v0.1.25`、系统中文 → 首屏中文 |
+| Rust 单测 | `cargo test --release` → **4 passed / 0 failed**（新增 `maps_language_tags`、`translates_by_language`） |
+
+### 产物（0.1.25）
+
+- `SENTINEL.Min.dll` **241,664 B / `148DCDFE`**
+- `payload.zip` **166,346 B / `8F0B2491`**
+- `SENTINEL-MIN-Setup.exe` **3,545,088 B / `DF4DDB1E`**
+
+### 踩的坑
+
+- PowerShell 里 `cd` 之后用 `[System.IO.File]::ReadAllText('相对路径')` 仍然按**进程工作目录**解析，会报「找不到路径」——
+  所有 .NET 文件 API 一律传绝对路径。
+- 全屏游戏在前台时 `SetForegroundWindow` + 模拟点击打不到安装器窗口（点空了，界面没变），
+  但 `PrintWindow(hwnd, hdc, 2)` 仍能拍到被遮挡的窗口内容 —— 以后验 GUI 用这个，别用屏幕截图。

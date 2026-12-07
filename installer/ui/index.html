@@ -17,18 +17,23 @@
   #app{height:100%;padding:0;display:flex}
   .win{flex:1;background:var(--bg2);border-radius:0;border:none;
     display:flex;flex-direction:column;overflow:hidden}
-  .bar{height:42px;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--sep);
+  .bar{height:42px;display:flex;align-items:center;gap:9px;padding:0 12px 0 14px;border-bottom:1px solid var(--sep);
     background:rgba(28,28,30,.94)}
   .mark{width:21px;height:21px;border-radius:7px;display:block;object-fit:contain}
-  .bar b{font-size:12.5px;letter-spacing:.4px}
-  .bar .ver{margin-left:auto;font-size:11px;color:var(--label3)}
+  .bar b{font-size:12.5px;letter-spacing:.4px;white-space:nowrap}
+  .bar .ver{font-size:11px;color:var(--label3);margin-left:auto;white-space:nowrap}
+  /* 语言切换：三格分段控件，和面板里的分段同一套视觉 */
+  .lang{display:flex;background:rgba(120,120,128,.24);border-radius:7px;padding:2px;margin-left:6px;flex:none}
+  .lang span{font-size:10.5px;font-weight:600;letter-spacing:.3px;color:var(--label2);
+    padding:2px 7px;border-radius:5px;cursor:pointer;line-height:1.35}
+  .lang span.on{background:rgba(255,255,255,.16);color:#fff}
   .bar .x{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;
-    color:var(--label3);font-size:14px;cursor:pointer;margin-left:8px}
+    color:var(--label3);font-size:14px;cursor:pointer;margin-left:6px;flex:none}
   .bar .x:hover{background:rgba(120,120,128,.22);color:#fff}
   .body{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden;min-height:0}
   .foot{padding:11px 18px 14px;display:flex;flex-direction:column;gap:10px}
   .rowActions{display:flex;gap:9px}
-  h2{font-size:19px;margin:0}
+  h2{font-size:19px;margin:0;line-height:1.3}
   .sub{font-size:12px;color:var(--label2);margin:0;line-height:1.5}
   .hint{font-size:11px;color:var(--label3);line-height:1.45}
   .hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:6px 0}
@@ -45,15 +50,17 @@
     font-size:12px;font-weight:700;flex:none}
   .t{flex:1;min-width:0}
   .t b{display:block;font-size:12.5px;font-weight:600}
-  .t span{display:block;font-size:11px;color:var(--label2);margin-top:2px;line-height:1.35;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .gh{display:flex;align-items:baseline;justify-content:space-between;font-size:11.5px;color:var(--label2)}
-  .gh span:last-child{color:var(--label3)}
+  /* 俄语/英语的描述比中文长，单行会截断成「...」；放开到两行，超两行才省略 */
+  .t span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    font-size:11px;color:var(--label2);margin-top:2px;line-height:1.35;overflow:hidden}
+  .gh{display:flex;align-items:baseline;justify-content:space-between;font-size:11.5px;color:var(--label2);gap:8px}
+  .gh span:last-child{color:var(--label3);text-align:right}
   .path{font-size:11px;color:var(--label2);font-family:ui-monospace,"SF Mono",Consolas,monospace;
     background:var(--bg3);border-radius:9px;padding:8px 11px;border:1px solid rgba(255,255,255,.04);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .btn{height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-    font-size:12.5px;font-weight:600;cursor:pointer;flex:1;transition:filter .12s}
+    font-size:12.5px;font-weight:600;cursor:pointer;flex:1;transition:filter .12s;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
   .btn:hover{filter:brightness(1.08)}
   .btn:active{transform:translateY(1px)}
   .btn.primary{background:var(--blue);color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.26)}
@@ -70,9 +77,9 @@
   .log{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:10.5px;color:var(--label3);
     display:flex;flex-direction:column;gap:5px;max-height:112px;overflow:hidden}
   .log b{color:var(--label2);font-weight:400}
-  .kv{display:flex;justify-content:space-between;font-size:12px;color:var(--label2);padding:8px 12px}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--label2);padding:8px 12px}
   .kv+.kv{border-top:1px solid var(--sep)}
-  .kv b{color:var(--label);font-weight:600}
+  .kv b{color:var(--label);font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .badge{font-size:10.5px;padding:2px 7px;border-radius:6px;font-weight:600;flex:none}
   .good{background:rgba(48,209,88,.16);color:var(--green)}
   .warn{background:rgba(255,159,10,.16);color:var(--orange)}
@@ -87,6 +94,9 @@
   <div class="win">
     <div class="bar" data-tauri-drag-region>
       <img class="mark" src="icon.png" alt=""/><b>SENTINEL MIN</b>
+      <div class="lang" id="langBox">
+        <span data-lang="zh">中</span><span data-lang="en">EN</span><span data-lang="ru">RU</span>
+      </div>
       <span class="ver" id="verText">v0.1.24</span>
       <div class="x" id="btnClose">✕</div>
     </div>
@@ -96,16 +106,16 @@
       <div class="body">
         <div class="hero">
           <img class="logo" src="icon.png" alt=""/>
-          <h2>保镖，跟在你身边</h2>
-          <p class="sub">给 SPT 4.1.6 的小体积版本。<br/>三件事：队友、医疗、维修；四个页签，四种语言。</p>
+          <h2 data-i18n="intro1.title"></h2>
+          <p class="sub" data-i18n-html="intro1.sub"></p>
         </div>
-        <div class="hint center" style="margin-top:auto">不需要配置、不需要授权，装完就有。</div>
+        <div class="hint center" style="margin-top:auto" data-i18n="intro1.foot"></div>
       </div>
       <div class="foot">
         <div class="dots"><i class="on"></i><i></i><i></i></div>
         <div class="rowActions">
-          <div class="btn primary" id="toIntro2">下一步</div>
-          <div class="btn ghost" id="skipIntro">跳过</div>
+          <div class="btn primary" id="toIntro2" data-i18n="btn.next"></div>
+          <div class="btn ghost" id="skipIntro" data-i18n="btn.skip"></div>
         </div>
       </div>
     </div>
@@ -113,23 +123,23 @@
     <!-- ② 引导 2 -->
     <div class="view" id="viewIntro2">
       <div class="body">
-        <h2>装进去的是这些</h2>
+        <h2 data-i18n="intro2.title"></h2>
         <div class="card">
-          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">队</div>
-            <div class="t"><b>保镖 AI</b><span>跟随、绕角、边跑边打、自己包扎手术</span></div></div>
-          <div class="row"><div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">药</div>
-            <div class="t"><b>医疗发放</b><span>六样固定医疗，勾数量一发入包</span></div></div>
-          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">修</div>
-            <div class="t"><b>维修强化</b><span>原版附魔 + 武器护甲耐久补满</span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)" data-i18n="intro2.g1.ico"></div>
+            <div class="t"><b data-i18n="intro2.g1.name"></b><span data-i18n="intro2.g1.desc"></span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(48,209,88,.16);color:var(--green)" data-i18n="intro2.g2.ico"></div>
+            <div class="t"><b data-i18n="intro2.g2.name"></b><span data-i18n="intro2.g2.desc"></span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)" data-i18n="intro2.g3.ico"></div>
+            <div class="t"><b data-i18n="intro2.g3.name"></b><span data-i18n="intro2.g3.desc"></span></div></div>
         </div>
-        <div class="hint">面板在游戏里按 <b style="color:#fff">F7</b> 打开，位置和完整版 F8 菜单同一处右上角。</div>
-        <div class="linkline">有问题、想看更新公告：<b class="kook">SENTINEL MIN 频道 · kook.vip/nvTaEr</b></div>
+        <div class="hint" data-i18n-html="intro2.hint"></div>
+        <div class="linkline"><span data-i18n="intro2.link"></span><b class="kook">kook.vip/nvTaEr</b></div>
       </div>
       <div class="foot">
         <div class="dots"><i></i><i class="on"></i><i></i></div>
         <div class="rowActions">
-          <div class="btn ghost" id="backIntro1">上一步</div>
-          <div class="btn primary" id="toReady">下一步</div>
+          <div class="btn ghost" id="backIntro1" data-i18n="btn.back"></div>
+          <div class="btn primary" id="toReady" data-i18n="btn.next"></div>
         </div>
       </div>
     </div>
@@ -137,25 +147,25 @@
     <!-- ③ 就绪 -->
     <div class="view" id="viewReady">
       <div class="body">
-        <h2 id="readyTitle">可以装了</h2>
-        <p class="sub" id="readySub">正在检测游戏目录…</p>
+        <h2 id="readyTitle"></h2>
+        <p class="sub" id="readySub"></p>
         <div class="card">
-          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)">面</div>
-            <div class="t"><b>游戏面板</b><span>SENTINEL.Min.dll</span></div>
-            <span class="badge good">必装</span></div>
-          <div class="row"><div class="ico" style="background:rgba(191,90,242,.16);color:var(--purple)">服</div>
-            <div class="t"><b>服务端模组</b><span>SENTINEL.Min.Server.dll</span></div>
-            <span class="badge good">必装</span></div>
+          <div class="row"><div class="ico" style="background:rgba(10,132,255,.16);color:var(--blue)" data-i18n="ready.client.ico"></div>
+            <div class="t"><b data-i18n="ready.client.name"></b><span>SENTINEL.Min.dll</span></div>
+            <span class="badge good" data-i18n="ready.required"></span></div>
+          <div class="row"><div class="ico" style="background:rgba(191,90,242,.16);color:var(--purple)" data-i18n="ready.server.ico"></div>
+            <div class="t"><b data-i18n="ready.server.name"></b><span>SENTINEL.Min.Server.dll</span></div>
+            <span class="badge good" data-i18n="ready.required"></span></div>
         </div>
-        <div class="gh"><span>游戏目录</span><span id="readyState">检测中</span></div>
+        <div class="gh"><span data-i18n="ready.pathLabel"></span><span id="readyState"></span></div>
         <div class="path" id="readyPath">—</div>
       </div>
       <div class="foot">
         <div class="dots"><i></i><i></i><i class="on"></i></div>
         <div class="rowActions">
-          <div class="btn ghost" id="goUninstall" style="display:none">卸载</div>
-          <div class="btn ghost" id="pickPath">换目录</div>
-          <div class="btn primary" id="doInstall">立即安装</div>
+          <div class="btn ghost" id="goUninstall" style="display:none" data-i18n="btn.uninstall"></div>
+          <div class="btn ghost" id="pickPath" data-i18n="btn.pickPath"></div>
+          <div class="btn primary" id="doInstall" data-i18n="btn.install"></div>
         </div>
       </div>
     </div>
@@ -163,14 +173,14 @@
     <!-- ④ 安装中 -->
     <div class="view" id="viewInstalling">
       <div class="body">
-        <h2 id="instTitle">正在写入文件</h2>
+        <h2 id="instTitle"></h2>
         <div class="card" style="padding:11px 12px">
-          <div class="gh" style="margin-bottom:8px"><span>整体进度</span><span id="instPct">0%</span></div>
+          <div class="gh" style="margin-bottom:8px"><span data-i18n="inst.progress"></span><span id="instPct">0%</span></div>
           <div class="prog"><i id="instBar"></i></div>
         </div>
         <div class="card" style="padding:11px 12px"><div class="log" id="instLog"></div></div>
       </div>
-      <div class="foot"><div class="rowActions"><div class="btn ghost" id="cancelInstall">取消</div></div></div>
+      <div class="foot"><div class="rowActions"><div class="btn ghost" id="cancelInstall" data-i18n="btn.cancel"></div></div></div>
     </div>
 
     <!-- ⑤ 完成 -->
@@ -178,21 +188,21 @@
       <div class="body">
         <div class="hero" style="padding-top:2px">
           <div class="ok">✓</div>
-          <h2>安装完成</h2>
-          <p class="sub">进图后按 <b style="color:#fff">F7</b> 打开面板。</p>
+          <h2 data-i18n="done.title"></h2>
+          <p class="sub" data-i18n-html="done.sub"></p>
         </div>
         <div class="card">
-          <div class="kv"><span>客户端</span><b id="doneClient">—</b></div>
-          <div class="kv"><span>服务端</span><b id="doneServer">—</b></div>
-          <div class="kv"><span>安装位置</span><b id="doneRoot">—</b></div>
+          <div class="kv"><span data-i18n="done.client"></span><b>SENTINEL.Min.dll</b></div>
+          <div class="kv"><span data-i18n="done.server"></span><b>SENTINEL.Min.Server.dll</b></div>
+          <div class="kv"><span data-i18n="done.root"></span><b id="doneRoot">—</b></div>
         </div>
       </div>
       <div class="foot">
-        <div class="linkline">公告 / 更新 / 求助都在 <b class="kook">KOOK · kook.vip/nvTaEr</b></div>
+        <div class="linkline"><span data-i18n="done.link"></span> <b class="kook">KOOK · kook.vip/nvTaEr</b></div>
         <div class="rowActions">
-          <div class="btn primary" id="openFolder">打开游戏目录</div>
-          <div class="btn ghost" id="joinKook">加入 KOOK</div>
-          <div class="btn ghost" id="finish">完成</div>
+          <div class="btn primary" id="openFolder" data-i18n="btn.openFolder"></div>
+          <div class="btn ghost" id="joinKook" data-i18n="btn.joinKook"></div>
+          <div class="btn ghost" id="finish" data-i18n="btn.finish"></div>
         </div>
       </div>
     </div>
@@ -200,21 +210,21 @@
     <!-- ⑥ 卸载挽留 -->
     <div class="view" id="viewUninstall">
       <div class="body">
-        <h2>真要拆掉吗</h2>
-        <p class="sub">卸载会立刻失去下面这些，没有后悔药。</p>
+        <h2 data-i18n="un.title"></h2>
+        <p class="sub" data-i18n="un.sub"></p>
         <div class="card">
           <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
-            <div class="t"><b>3 名保镖与他们的 AI</b><span>进图没人跟、没人替你挡枪</span></div></div>
+            <div class="t"><b data-i18n="un.r1.name"></b><span data-i18n="un.r1.desc"></span></div></div>
           <div class="row"><div class="ico" style="background:rgba(255,69,58,.16);color:var(--red)">×</div>
-            <div class="t"><b>医疗一键发放入包</b><span>得自己一件件买、一件件塞</span></div></div>
-          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)">留</div>
-            <div class="t"><b>你的开关设置会保留</b><span>BepInEx\config\SENTINEL-Min.json</span></div></div>
+            <div class="t"><b data-i18n="un.r2.name"></b><span data-i18n="un.r2.desc"></span></div></div>
+          <div class="row"><div class="ico" style="background:rgba(255,159,10,.16);color:var(--orange)" data-i18n="un.r3.ico"></div>
+            <div class="t"><b data-i18n="un.r3.name"></b><span>BepInEx\config\SENTINEL-Min.json</span></div></div>
         </div>
-        <div class="hint">以后想装回来，随时重跑安装器，30 秒的事。</div>
+        <div class="hint" data-i18n="un.hint"></div>
       </div>
       <div class="foot"><div class="rowActions">
-        <div class="btn primary" id="keepUsing">继续用着</div>
-        <div class="btn ghostRed" id="confirmUninstall">仍要卸载</div>
+        <div class="btn primary" id="keepUsing" data-i18n="btn.keepUsing"></div>
+        <div class="btn ghostRed" id="confirmUninstall" data-i18n="btn.confirmUninstall"></div>
       </div></div>
     </div>
 
@@ -223,19 +233,227 @@
       <div class="body">
         <div class="hero" style="padding-top:2px">
           <div class="ok" style="background:rgba(120,120,128,.2);color:var(--label2)">✓</div>
-          <h2>已卸载</h2>
-          <p class="sub" id="uninstSub">设置文件已保留，重装后会读回原来的开关。</p>
+          <h2 data-i18n="unDone.title"></h2>
+          <p class="sub" id="uninstSub"></p>
         </div>
         <div class="path" id="uninstDetail">—</div>
       </div>
-      <div class="foot"><div class="rowActions"><div class="btn primary" id="closeAfterUninstall">关闭</div></div></div>
+      <div class="foot"><div class="rowActions"><div class="btn primary" id="closeAfterUninstall" data-i18n="btn.close"></div></div></div>
     </div>
   </div>
 </div>
 
 <script>
 const { invoke } = window.__TAURI__.core;
-const state = { root: "", detection: null };
+const state = { root: "", detection: null, lang: "zh" };
+
+/* ── 文案表 ──────────────────────────────────────────────
+   三语的键完全一致；新增文案必须三个语言都写，缺一个会在启动自检里报出来。
+   {n} {kb} 这类占位用 T(key, {...}) 填。 */
+const I18N = {
+  zh: {
+    "intro1.title": "保镖，跟在你身边",
+    "intro1.sub": "给 SPT 4.1.6 的小体积版本。<br/>三件事：队友、医疗、维修；四个页签，四种语言。",
+    "intro1.foot": "不需要配置、不需要授权，装完就有。",
+    "intro2.title": "装进去的是这些",
+    "intro2.g1.ico": "队", "intro2.g1.name": "保镖 AI", "intro2.g1.desc": "跟随、绕角、边跑边打、自己包扎手术",
+    "intro2.g2.ico": "药", "intro2.g2.name": "医疗发放", "intro2.g2.desc": "六样固定医疗，勾数量一发入包",
+    "intro2.g3.ico": "修", "intro2.g3.name": "维修强化", "intro2.g3.desc": "原版附魔 + 武器护甲耐久补满",
+    "intro2.hint": "面板在游戏里按 <b style=\"color:#fff\">F7</b> 打开，位置和完整版 F8 菜单同一处右上角。",
+    "intro2.link": "有问题、想看更新公告：SENTINEL MIN 频道 · ",
+    "ready.title.ok": "可以装了",
+    "ready.title.bad": "先确认游戏目录",
+    "ready.title.done": "已经装好了",
+    "ready.sub.done": "点「重新安装」会覆盖成当前版本，开关设置不会动。",
+    "ready.client.ico": "面", "ready.client.name": "游戏面板",
+    "ready.server.ico": "服", "ready.server.name": "服务端模组",
+    "ready.required": "必装",
+    "ready.pathLabel": "游戏目录",
+    "ready.state.ok": "SPT 已就绪",
+    "ready.state.noBigbrain": "缺 BigBrain",
+    "ready.state.bad": "目录不对",
+    "ready.state.checking": "检测中",
+    "ready.state.none": "未选择",
+    "btn.next": "下一步", "btn.skip": "跳过", "btn.back": "上一步",
+    "btn.install": "立即安装", "btn.reinstall": "重新安装",
+    "btn.pickPath": "换目录", "btn.uninstall": "卸载",
+    "btn.cancel": "取消", "btn.openFolder": "打开游戏目录",
+    "btn.joinKook": "加入 KOOK", "btn.finish": "完成",
+    "btn.keepUsing": "继续用着", "btn.confirmUninstall": "仍要卸载", "btn.close": "关闭",
+    "inst.title": "正在写入文件", "inst.title.fail": "安装失败",
+    "inst.progress": "整体进度",
+    "inst.checkRoot": "校验游戏目录",
+    "inst.readPayload": "读取内置载荷",
+    "inst.write": "写入 {file}",
+    "inst.done": "完成，共 {n} 个文件",
+    "inst.error": "失败：{msg}",
+    "done.title": "安装完成",
+    "done.sub": "进图后按 <b style=\"color:#fff\">F7</b> 打开面板。",
+    "done.client": "客户端", "done.server": "服务端", "done.root": "安装位置",
+    "done.link": "公告 / 更新 / 求助都在",
+    "un.title": "真要拆掉吗",
+    "un.sub": "卸载会立刻失去下面这些，没有后悔药。",
+    "un.r1.name": "3 名保镖与他们的 AI", "un.r1.desc": "进图没人跟、没人替你挡枪",
+    "un.r2.name": "医疗一键发放入包", "un.r2.desc": "得自己一件件买、一件件塞",
+    "un.r3.ico": "留", "un.r3.name": "你的开关设置会保留",
+    "un.hint": "以后想装回来，随时重跑安装器，30 秒的事。",
+    "unDone.title": "已卸载",
+    "unDone.sub": "设置文件已保留，重装后会读回原来的开关。",
+    "unDone.nothing": "没有需要删除的文件",
+    "dialog.pick": "选择游戏根目录（含 EscapeFromTarkov.exe）"
+  },
+  en: {
+    "intro1.title": "Bodyguards that stay with you",
+    "intro1.sub": "A compact build for SPT 4.1.6.<br/>Three things: squad, medical, repair — four tabs, four languages.",
+    "intro1.foot": "No setup, no licensing. It works once installed.",
+    "intro2.title": "What gets installed",
+    "intro2.g1.ico": "AI", "intro2.g1.name": "Bodyguard AI", "intro2.g1.desc": "Follows you, cuts corners, fires on the move, patches itself up",
+    "intro2.g2.ico": "MED", "intro2.g2.name": "Medical drops", "intro2.g2.desc": "Six fixed meds — pick amounts, one click into your pack",
+    "intro2.g3.ico": "FIX", "intro2.g3.name": "Repair boost", "intro2.g3.desc": "Vanilla enchant plus full weapon and armor durability",
+    "intro2.hint": "Press <b style=\"color:#fff\">F7</b> in raid to open the panel — same top-right corner as the full version's F8 menu.",
+    "intro2.link": "Issues or changelog: SENTINEL MIN channel · ",
+    "ready.title.ok": "Ready to install",
+    "ready.title.bad": "Check the game folder",
+    "ready.title.done": "Already installed",
+    "ready.sub.done": "Reinstalling overwrites it with this version. Your settings stay untouched.",
+    "ready.client.ico": "UI", "ready.client.name": "In-game panel",
+    "ready.server.ico": "SRV", "ready.server.name": "Server module",
+    "ready.required": "Required",
+    "ready.pathLabel": "Game folder",
+    "ready.state.ok": "SPT ready",
+    "ready.state.noBigbrain": "BigBrain missing",
+    "ready.state.bad": "Wrong folder",
+    "ready.state.checking": "Checking…",
+    "ready.state.none": "Not selected",
+    "btn.next": "Next", "btn.skip": "Skip", "btn.back": "Back",
+    "btn.install": "Install", "btn.reinstall": "Reinstall",
+    "btn.pickPath": "Change", "btn.uninstall": "Uninstall",
+    "btn.cancel": "Cancel", "btn.openFolder": "Open folder",
+    "btn.joinKook": "Join KOOK", "btn.finish": "Done",
+    "btn.keepUsing": "Keep it", "btn.confirmUninstall": "Uninstall anyway", "btn.close": "Close",
+    "inst.title": "Writing files", "inst.title.fail": "Install failed",
+    "inst.progress": "Overall",
+    "inst.checkRoot": "Checking game folder",
+    "inst.readPayload": "Reading bundled payload",
+    "inst.write": "Writing {file}",
+    "inst.done": "Done — {n} files",
+    "inst.error": "Failed: {msg}",
+    "done.title": "Installed",
+    "done.sub": "Press <b style=\"color:#fff\">F7</b> in raid to open the panel.",
+    "done.client": "Client", "done.server": "Server", "done.root": "Location",
+    "done.link": "Announcements / updates / help:",
+    "un.title": "Really remove it?",
+    "un.sub": "Uninstalling drops everything below immediately. No undo.",
+    "un.r1.name": "3 bodyguards and their AI", "un.r1.desc": "Nobody follows you, nobody takes the bullet",
+    "un.r2.name": "One-click medical drops", "un.r2.desc": "You buy and pack every item by hand again",
+    "un.r3.ico": "KEEP", "un.r3.name": "Your toggles are kept",
+    "un.hint": "Reinstalling later takes 30 seconds — just run this installer again.",
+    "unDone.title": "Uninstalled",
+    "unDone.sub": "Your settings file was kept; reinstalling restores your toggles.",
+    "unDone.nothing": "Nothing to remove",
+    "dialog.pick": "Select the game root folder (the one with EscapeFromTarkov.exe)"
+  },
+  ru: {
+    "intro1.title": "Телохранители рядом с тобой",
+    "intro1.sub": "Компактная сборка для SPT 4.1.6.<br/>Три вещи: отряд, медицина, ремонт — четыре вкладки, четыре языка.",
+    "intro1.foot": "Без настройки и лицензий. Работает сразу после установки.",
+    "intro2.title": "Что устанавливается",
+    "intro2.g1.ico": "ИИ", "intro2.g1.name": "ИИ телохранителей", "intro2.g1.desc": "Идут за тобой, срезают углы, стреляют на ходу, сами себя штопают",
+    "intro2.g2.ico": "МЕД", "intro2.g2.name": "Выдача медицины", "intro2.g2.desc": "Шесть фиксированных медикаментов — выбрал количество, одна кнопка в рюкзак",
+    "intro2.g3.ico": "РЕМ", "intro2.g3.name": "Усиление ремонта", "intro2.g3.desc": "Ванильное зачарование плюс полная прочность оружия и брони",
+    "intro2.hint": "В рейде панель открывается на <b style=\"color:#fff\">F7</b> — там же, в правом верхнем углу, где меню F8 у полной версии.",
+    "intro2.link": "Проблемы и список изменений: канал SENTINEL MIN · ",
+    "ready.title.ok": "Можно устанавливать",
+    "ready.title.bad": "Проверь папку игры",
+    "ready.title.done": "Уже установлено",
+    "ready.sub.done": "Переустановка заменит файлы этой версией. Настройки останутся.",
+    "ready.client.ico": "UI", "ready.client.name": "Панель в игре",
+    "ready.server.ico": "SRV", "ready.server.name": "Серверный модуль",
+    "ready.required": "Нужно",
+    "ready.pathLabel": "Папка игры",
+    "ready.state.ok": "SPT готов",
+    "ready.state.noBigbrain": "Нет BigBrain",
+    "ready.state.bad": "Не та папка",
+    "ready.state.checking": "Проверка…",
+    "ready.state.none": "Не выбрана",
+    "btn.next": "Далее", "btn.skip": "Пропустить", "btn.back": "Назад",
+    "btn.install": "Установить", "btn.reinstall": "Переустановить",
+    "btn.pickPath": "Изменить", "btn.uninstall": "Удалить",
+    "btn.cancel": "Отмена", "btn.openFolder": "Открыть папку",
+    "btn.joinKook": "В KOOK", "btn.finish": "Готово",
+    "btn.keepUsing": "Оставить", "btn.confirmUninstall": "Всё равно удалить", "btn.close": "Закрыть",
+    "inst.title": "Запись файлов", "inst.title.fail": "Установка не удалась",
+    "inst.progress": "Всего",
+    "inst.checkRoot": "Проверка папки игры",
+    "inst.readPayload": "Чтение встроенного архива",
+    "inst.write": "Запись {file}",
+    "inst.done": "Готово — файлов: {n}",
+    "inst.error": "Ошибка: {msg}",
+    "done.title": "Установлено",
+    "done.sub": "В рейде нажми <b style=\"color:#fff\">F7</b>, чтобы открыть панель.",
+    "done.client": "Клиент", "done.server": "Сервер", "done.root": "Папка",
+    "done.link": "Объявления / обновления / помощь:",
+    "un.title": "Точно удалить?",
+    "un.sub": "После удаления всё перечисленное пропадёт сразу. Отмены нет.",
+    "un.r1.name": "3 телохранителя и их ИИ", "un.r1.desc": "Никто не идёт за тобой и не ловит пулю",
+    "un.r2.name": "Выдача медицины в один клик", "un.r2.desc": "Снова покупать и раскладывать всё вручную",
+    "un.r3.ico": "ОСТ", "un.r3.name": "Настройки сохранятся",
+    "un.hint": "Вернуть можно в любой момент — запусти установщик снова, это 30 секунд.",
+    "unDone.title": "Удалено",
+    "unDone.sub": "Файл настроек сохранён: после переустановки переключатели вернутся.",
+    "unDone.nothing": "Нечего удалять",
+    "dialog.pick": "Выберите корневую папку игры (где лежит EscapeFromTarkov.exe)"
+  }
+};
+
+const LANGS = ["zh", "en", "ru"];
+const LANG_KEY = "sentinel-min.lang";
+
+function T(key, vars){
+  const table = I18N[state.lang] || I18N.zh;
+  let text = table[key];
+  if (text === undefined) text = I18N.zh[key] !== undefined ? I18N.zh[key] : key;
+  if (vars) for (const k in vars) text = text.replace(new RegExp("\\{" + k + "\\}", "g"), vars[k]);
+  return text;
+}
+
+function applyLang(){
+  document.documentElement.lang = state.lang === "zh" ? "zh-CN" : state.lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = T(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = T(el.dataset.i18nHtml); });
+  document.querySelectorAll("#langBox span").forEach(el => el.classList.toggle("on", el.dataset.lang === state.lang));
+  // 检测结果没回来之前也要有字：否则「就绪」页会短暂显示空标题
+  if (state.detection) {
+    renderReady(state.detection);                      // 动态文案（检测结果）跟着重画
+  } else {
+    document.getElementById("readyTitle").textContent = T("ready.title.ok");
+    document.getElementById("readySub").textContent = T("ready.state.checking");
+    document.getElementById("readyState").textContent = T("ready.state.checking");
+  }
+  document.getElementById("instTitle").textContent = T("inst.title");
+}
+
+function setLang(lang, remember){
+  if (!LANGS.includes(lang)) lang = "en";
+  state.lang = lang;
+  if (remember) { try { localStorage.setItem(LANG_KEY, lang); } catch(e){} }
+  applyLang();
+}
+
+/* 自动判定顺序：上次手动选择 > 系统语言（Rust 读注册表，最准）> WebView2 的 navigator.language > en */
+async function detectLang(){
+  let saved = null;
+  try { saved = localStorage.getItem(LANG_KEY); } catch(e){}
+  if (saved && LANGS.includes(saved)) return saved;
+
+  let code = "";
+  try { code = String(await invoke("system_lang") || ""); } catch(e){}
+  if (!code) code = navigator.language || "";
+  code = code.toLowerCase();
+  if (code.startsWith("ru")) return "ru";
+  if (code.startsWith("zh")) return "zh";
+  return "en";
+}
 
 const views = ["viewIntro1","viewIntro2","viewReady","viewInstalling","viewDone","viewUninstall","viewUninstalled"];
 function show(id){
@@ -253,30 +471,34 @@ function setProgress(pct){
   document.getElementById("instPct").textContent = pct + "%";
 }
 
-async function detect(root){
-  const det = await invoke("detect_path", { root });
-  state.detection = det;
-  state.root = det.root || root;
-  document.getElementById("readyPath").textContent = state.root || "未选择";
+function renderReady(det){
   const ok = det.has_game && det.has_bepinex && det.has_server_root;
-  document.getElementById("readyState").textContent = ok
-    ? (det.has_bigbrain ? "SPT 已就绪" : "缺 BigBrain")
-    : "目录不对";
-  document.getElementById("readyState").style.color = ok ? "var(--green)" : "var(--orange)";
+  document.getElementById("readyPath").textContent = state.root || T("ready.state.none");
+  const stateEl = document.getElementById("readyState");
+  stateEl.textContent = ok ? (det.has_bigbrain ? T("ready.state.ok") : T("ready.state.noBigbrain")) : T("ready.state.bad");
+  stateEl.style.color = ok ? "var(--green)" : "var(--orange)";
+
   const installBtn = document.getElementById("doInstall");
   const uninstallBtn = document.getElementById("goUninstall");
   if (det.installed && ok){
-    document.getElementById("readyTitle").textContent = "已经装好了";
-    document.getElementById("readySub").textContent = "点「重新安装」会覆盖成当前版本，开关设置不会动。";
-    installBtn.textContent = "重新安装";
+    document.getElementById("readyTitle").textContent = T("ready.title.done");
+    document.getElementById("readySub").textContent = T("ready.sub.done");
+    installBtn.textContent = T("btn.reinstall");
     uninstallBtn.style.display = "";
   } else {
-    document.getElementById("readyTitle").textContent = ok ? "可以装了" : "先确认游戏目录";
+    document.getElementById("readyTitle").textContent = ok ? T("ready.title.ok") : T("ready.title.bad");
     document.getElementById("readySub").textContent = det.message || "";
-    installBtn.textContent = "立即安装";
+    installBtn.textContent = T("btn.install");
     uninstallBtn.style.display = "none";
   }
   installBtn.toggleAttribute("disabled", !det.has_bepinex);
+}
+
+async function detect(root){
+  const det = await invoke("detect_path", { root, lang: state.lang });
+  state.detection = det;
+  state.root = det.root || root;
+  renderReady(det);
   return det;
 }
 
@@ -285,7 +507,7 @@ async function guessRoot(){
   const candidates = ["E:\\EFT","D:\\EFT","C:\\EFT","E:\\SPT","D:\\SPT"];
   for (const path of candidates){
     try{
-      const det = await invoke("detect_path", { root: path });
+      const det = await invoke("detect_path", { root: path, lang: state.lang });
       if (det.has_game && det.has_bepinex) return path;
     }catch(e){}
   }
@@ -307,38 +529,36 @@ document.getElementById("toReady").onclick = async () => {
 
 document.getElementById("pickPath").onclick = async () => {
   const { open } = window.__TAURI__.dialog;
-  const picked = await open({ directory: true, multiple: false, title: "选择游戏根目录（含 EscapeFromTarkov.exe）" });
+  const picked = await open({ directory: true, multiple: false, title: T("dialog.pick") });
   if (picked) await detect(picked);
 };
 
 document.getElementById("doInstall").onclick = async () => {
   show("viewInstalling");
-  logLine("校验游戏目录", "✓");
+  logLine(T("inst.checkRoot"), "✓");
   setProgress(18);
-  logLine("读取内置载荷", "✓");
+  logLine(T("inst.readPayload"), "✓");
   setProgress(38);
-  document.getElementById("instTitle").textContent = "正在写入文件";
+  document.getElementById("instTitle").textContent = T("inst.title");
   try{
-    const report = await invoke("install", { root: state.root });
+    const report = await invoke("install", { root: state.root, lang: state.lang });
     if (!report.ok){ throw new Error(report.message); }
     let pct = 60;
     for (const file of report.files){
-      logLine("写入 " + file, "✓");
+      logLine(T("inst.write", { file }), "✓");
       pct = Math.min(96, pct + 8);
       setProgress(pct);
       await new Promise(r => setTimeout(r, 90));
     }
     setProgress(100);
-    logLine("完成，共 " + report.files.length + " 个文件", "✓");
-    document.getElementById("doneClient").textContent = "SENTINEL.Min.dll";
-    document.getElementById("doneServer").textContent = "SENTINEL.Min.Server.dll";
+    logLine(T("inst.done", { n: report.files.length }), "✓");
     document.getElementById("doneRoot").textContent = state.root;
     document.getElementById("openFolder").dataset.root = state.root;
     try { await invoke("save_state", { introSeen: true, lastRoot: state.root }); } catch(e){}
     setTimeout(() => show("viewDone"), 420);
   }catch(error){
-    logLine("失败：" + (error.message || error), "✗");
-    document.getElementById("instTitle").textContent = "安装失败";
+    logLine(T("inst.error", { msg: (error.message || error) }), "✗");
+    document.getElementById("instTitle").textContent = T("inst.title.fail");
     setProgress(0);
   }
 };
@@ -353,12 +573,17 @@ const openCommunity = () => { invoke("open_url", { url: COMMUNITY_URL }); };
 document.getElementById("joinKook").onclick = openCommunity;
 document.querySelectorAll(".kook").forEach((el) => { el.onclick = openCommunity; });
 
+document.getElementById("langBox").onclick = (e) => {
+  const lang = e.target && e.target.dataset ? e.target.dataset.lang : null;
+  if (lang) setLang(lang, true);
+};
+
 document.getElementById("goUninstall").onclick = () => show("viewUninstall");
 document.getElementById("keepUsing").onclick = () => { if (state.detection && state.detection.installed) { show("viewReady"); } else { invoke("close_window"); } };
 document.getElementById("confirmUninstall").onclick = async () => {
-  const report = await invoke("uninstall", { root: state.root, keepConfig: true });
-  document.getElementById("uninstSub").textContent = report.message || "已卸载";
-  document.getElementById("uninstDetail").textContent = (report.files || []).join("　·　") || "没有需要删除的文件";
+  const report = await invoke("uninstall", { root: state.root, keepConfig: true, lang: state.lang });
+  document.getElementById("uninstSub").textContent = report.message || T("unDone.sub");
+  document.getElementById("uninstDetail").textContent = (report.files || []).join("　·　") || T("unDone.nothing");
   if (state.detection) state.detection.installed = false;
   document.getElementById("goUninstall").style.display = "none";
   show("viewUninstalled");
@@ -366,6 +591,8 @@ document.getElementById("confirmUninstall").onclick = async () => {
 document.getElementById("closeAfterUninstall").onclick = () => invoke("close_window");
 
 (async () => {
+  setLang(await detectLang(), false);
+
   const info = await invoke("product_info");
   document.getElementById("verText").textContent = "v" + info.version;
 
